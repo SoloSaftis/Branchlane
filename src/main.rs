@@ -435,14 +435,14 @@ impl App {
             96.
         };
         let max = (ui.available_height() - reserve).max(60.);
-        let height = self.panes.files.size(82., max);
+        let height = self.panes.files.size(48., max);
         let mut stage = None;
         let mut preview = None;
         let area = ScrollArea::vertical()
             .id_salt("files")
             .auto_shrink([false, false])
-            .max_height(height)
             .min_scrolled_height(0.)
+            .max_height(height)
             .show_rows(ui, 26., rows.len(), |ui, visible| {
                 for (staged, index) in &rows[visible] {
                     let Some(index) = index else {
@@ -490,7 +490,7 @@ impl App {
                 }
             });
         ui.add_space(6.);
-        self.panes.files.handle(ui, area.inner_rect, true, 82., max);
+        self.panes.files.handle(ui, area.inner_rect, true, 48., max);
         if let Some(c) = stage {
             if !c.staged {
                 self.run(&["add", "--", &c.file])
@@ -629,9 +629,9 @@ impl App {
                 });
             });
         if !narrow || self.narrow_locations {
-            let max = ui.available_width() - if narrow { 310. } else { 540. };
+            let max = ui.available_width() - if narrow { 274. } else { 436. };
             let locations = Panel::left("locations")
-                .exact_size(self.panes.locations.size(162., max))
+                .exact_size(self.panes.locations.size(126., max))
                 .resizable(false)
                 .frame(panel(colors.window))
                 .show(ui, |ui| {
@@ -726,12 +726,12 @@ impl App {
                 });
             self.panes
                 .locations
-                .handle(ui, locations.response.rect, false, 162., max);
+                .handle(ui, locations.response.rect, false, 126., max);
         }
         if !narrow || !self.narrow_locations {
-            let max = ui.available_width() - 320.;
+            let max = ui.available_width() - 274.;
             let history = Panel::left("history")
-                .exact_size(self.panes.history.size(220., max))
+                .exact_size(self.panes.history.size(162., max))
                 .resizable(false)
                 .frame(panel(colors.view))
                 .show(ui, |ui| {
@@ -895,7 +895,7 @@ impl App {
                 });
             self.panes
                 .history
-                .handle(ui, history.response.rect, false, 220., max);
+                .handle(ui, history.response.rect, false, 162., max);
         }
         CentralPanel::default()
             .frame(panel(colors.view))
@@ -910,17 +910,27 @@ impl App {
                         && ready
                         && !self.message.trim().is_empty()
                         && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
-                    ScrollArea::vertical()
+                    let limit =
+                        (ui.available_height() - if conflicts { 235. } else { 190. }).max(30.);
+                    let height = self.panes.message.size(30., limit);
+                    let message = ScrollArea::vertical()
                         .id_salt("commit-message")
-                        .max_height((ui.available_height() * 0.25).max(52.))
+                        .auto_shrink([false, false])
+                        .min_scrolled_height(0.)
+                        .max_height(height)
                         .show(ui, |ui| {
                             ui.add(
                                 TextEdit::multiline(&mut self.message)
+                                    .min_size(vec2(0., height - 5.))
                                     .desired_rows(2)
                                     .desired_width(f32::INFINITY)
                                     .hint_text("Commit message"),
                             );
                         });
+                    self.panes
+                        .message
+                        .handle(ui, message.inner_rect, true, 30., limit);
+                    ui.add_space(3.);
                     ui.horizontal_wrapped(|ui| {
                         ui.add_enabled_ui(ready && !self.message.trim().is_empty(), |ui| {
                             if primary(ui, "Commit") || shortcut {

@@ -41,13 +41,29 @@ impl Pane {
         self.preferred.max(min).min(max.max(0.))
     }
 
+    fn field(&mut self, ui: &mut Ui, name: &str, min: f32) {
+        ui.label(name);
+        let r = ui.add(
+            DragValue::new(&mut self.preferred)
+                .range(min..=8192.)
+                .suffix(" px"),
+        );
+        if r.changed() || r.drag_stopped() {
+            if !r.dragged() {
+                self.save();
+            }
+            ui.ctx().request_repaint();
+        }
+        ui.end_row();
+    }
+
     pub fn handle(&mut self, ui: &mut Ui, bounds: Rect, horizontal: bool, min: f32, max: f32) {
         let axis = usize::from(horizontal);
         let cross = 1 - axis;
         let mut hit = bounds;
         let split = bounds.max[axis];
-        hit.min[axis] = split - 5.;
-        hit.max[axis] = split + 5.;
+        hit.min[axis] = split - 6.;
+        hit.max[axis] = split + 6.;
         let response = ui
             .interact(
                 hit,
@@ -77,6 +93,17 @@ impl Pane {
         }
         let colors = kde::palette();
         let active = response.hovered() || response.dragged();
+        let line = if active {
+            colors.accent
+        } else {
+            colors.muted.gamma_multiply(0.34)
+        };
+        let mut ends = [hit.min, hit.max];
+        for p in &mut ends {
+            p[axis] = split;
+        }
+        ui.painter()
+            .line_segment(ends, Stroke::new(if active { 2. } else { 1. }, line));
         let mut mark = hit.center();
         mark[cross] -= 16.;
         let mut end = hit.center();
@@ -99,6 +126,7 @@ pub struct Panes {
     pub locations: Pane,
     pub history: Pane,
     pub files: Pane,
+    pub message: Pane,
 }
 
 impl Default for Panes {
@@ -106,6 +134,7 @@ impl Default for Panes {
         Self {
             locations: Pane::new("locations_width", 204.),
             history: Pane::new("history_width", 360.),
+            message: Pane::new("message_height", 38.),
             files: Pane::new("files_height", 186.),
         }
     }
@@ -131,13 +160,20 @@ impl App {
             ui.add_space(8.);
             ui.separator();
             ui.strong("Workspace layout");
-            ui.label("Drag the dividers to resize Locations, History and the file list. Double-click a divider to reset its size.");
+            Grid::new("workspace-sizes").show(ui, |ui|{
+                self.panes.locations.field(ui,"Locations width",126.);
+                self.panes.history.field(ui,"History width",162.);
+                self.panes.message.field(ui,"Commit message height",30.);
+                self.panes.files.field(ui,"File list height",48.);
+            });
+            ui.label("Drag a divider or enter a size. Panels shrink to fit the window. Double-click a divider to reset it.");
             ui.add_space(6.);
             ui.horizontal(|ui| {
                 if ui.button("Reset layout").clicked() {
                     self.panes.locations.reset();
                     self.panes.history.reset();
                     self.panes.files.reset();
+                    self.panes.message.reset();
                     ctx.request_repaint();
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

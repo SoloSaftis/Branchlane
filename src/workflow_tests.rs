@@ -340,6 +340,7 @@ fn settings_and_resizable_workspace() {
     for (key, delta) in [
         ("locations_width", vec2(32., 0.)),
         ("history_width", vec2(32., 0.)),
+        ("message_height", vec2(0., 40.)),
         ("files_height", vec2(0., 32.)),
     ] {
         let id = Id::unique(("divider", key));

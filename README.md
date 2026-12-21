@@ -1,7 +1,7 @@
 ![Branchlane](docs/banner.svg)
 
 <p align="center">
-  <a href="https://github.com/SoloSaftis/Branchlane/releases/latest"><strong>Download v0.2.0</strong></a> ·
+  <a href="https://github.com/SoloSaftis/Branchlane/releases/latest"><strong>Download v0.2.1</strong></a> ·
   <a href="#install-on-linux">Linux installation</a> ·
   <a href="https://github.com/SoloSaftis/Branchlane/issues">Report a bug</a>
 </p>
@@ -12,7 +12,7 @@ A Linux Git client for exploring history, staging hunks and resolving conflicts.
 
 ## Make Branchlane your own
 
-Open **Settings** or press **Ctrl+,** to follow KDE, choose an installed color scheme, or adjust **UI size** from 85% to 140%. Drag the dividers to resize Locations, History and the working tree file list. Double-click a divider to restore its size, or choose **Reset layout** in Settings.
+Open **Settings** or press **Ctrl+,** to follow KDE, choose an installed color scheme, or adjust **UI size** from 85% to 140%. Drag the dividers to resize Locations, History, the commit message and the working tree file list. For an exact size, click a number in **Settings** and type a value. Double-click a divider to restore its size, or choose **Reset layout** in Settings.
 
 Select a commit to trace its history. The status bar reports Git actions and shows ongoing network activity.
 
@@ -33,15 +33,15 @@ Use trusted repositories and your existing Git credentials. The terminal history
 
 ## Install on Linux
 
-Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.2.0. Only CachyOS x86-64 was tested locally.
+Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.2.1. Only CachyOS x86-64 was tested locally.
 
 ### Arch Linux, CachyOS, EndeavourOS and Manjaro
 
-Install the x86-64 package from [Releases](https://github.com/SoloSaftis/Branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.2.0-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
+Install the x86-64 package from [Releases](https://github.com/SoloSaftis/Branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.2.1-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
 
 ```sh
 sudo pacman -S --needed base-devel git rust
-git clone --branch v0.2.0 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
+git clone --branch v0.2.1 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
 cd branchlane/arch
 makepkg -si
 ```
@@ -83,7 +83,7 @@ export RUSTFLAGS="-C target-feature=-crt-static"
 Use current stable Rust from [rustup](https://rustup.rs/). If rustup is already installed, run `rustup update stable`. Run these commands without sudo.
 
 ```sh
-git clone --branch v0.2.0 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
+git clone --branch v0.2.1 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
 cd branchlane
 cargo +stable test --locked --release &&
 cargo +stable install --locked --path . --root "$HOME/.local" &&
