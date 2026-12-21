@@ -1,0 +1,154 @@
+use super::*;
+
+pub struct Pane {
+    key: &'static str,
+    initial: f32,
+    preferred: f32,
+    saved: f32,
+}
+
+impl Pane {
+    fn new(key: &'static str, initial: f32) -> Self {
+        let saved = (!cfg!(test))
+            .then(|| kde::get(key))
+            .flatten()
+            .and_then(|s| s.parse::<f32>().ok())
+            .filter(|n| n.is_finite() && *n > 0.)
+            .unwrap_or(initial);
+        Self {
+            key,
+            initial,
+            preferred: saved,
+            saved,
+        }
+    }
+
+    fn save(&mut self) {
+        if self.preferred != self.saved {
+            self.saved = self.preferred;
+            #[cfg(not(test))]
+            kde::set(self.key, self.saved);
+        }
+    }
+
+    fn reset(&mut self) {
+        self.preferred = self.initial;
+        self.save();
+    }
+
+    // Clamp to the current window without overwriting the user's preferred size.
+    pub fn size(&self, min: f32, max: f32) -> f32 {
+        self.preferred.max(min).min(max.max(0.))
+    }
+
+    pub fn handle(&mut self, ui: &mut Ui, bounds: Rect, horizontal: bool, min: f32, max: f32) {
+        let axis = usize::from(horizontal);
+        let cross = 1 - axis;
+        let mut hit = bounds;
+        let split = bounds.max[axis];
+        hit.min[axis] = split - 5.;
+        hit.max[axis] = split + 5.;
+        let response = ui
+            .interact(
+                hit,
+                Id::unique(("divider", self.key)),
+                Sense::click_and_drag(),
+            )
+            .on_hover_cursor(if horizontal {
+                CursorIcon::ResizeVertical
+            } else {
+                CursorIcon::ResizeHorizontal
+            })
+            .on_hover_text("Drag to resize · Double-click to reset");
+        if response.double_clicked() {
+            self.reset();
+            ui.ctx().request_repaint();
+        } else if (response.dragged() || response.drag_stopped())
+            && let Some(pos) = response.interact_pointer_pos()
+        {
+            self.preferred = (pos[axis] - bounds.min[axis])
+                .round()
+                .max(min)
+                .min(max.max(min));
+            if response.drag_stopped() {
+                self.save();
+            }
+            ui.ctx().request_repaint();
+        }
+        let colors = kde::palette();
+        let active = response.hovered() || response.dragged();
+        let mut mark = hit.center();
+        mark[cross] -= 16.;
+        let mut end = hit.center();
+        end[cross] += 16.;
+        ui.painter().line_segment(
+            [mark, end],
+            Stroke::new(
+                3.,
+                if active {
+                    colors.accent
+                } else {
+                    colors.muted.gamma_multiply(0.5)
+                },
+            ),
+        );
+    }
+}
+
+pub struct Panes {
+    pub locations: Pane,
+    pub history: Pane,
+    pub files: Pane,
+}
+
+impl Default for Panes {
+    fn default() -> Self {
+        Self {
+            locations: Pane::new("locations_width", 204.),
+            history: Pane::new("history_width", 360.),
+            files: Pane::new("files_height", 186.),
+        }
+    }
+}
+
+impl App {
+    pub fn settings_button(&mut self, ui: &mut Ui) {
+        if ui
+            .button("Settings")
+            .on_hover_text("Settings  Ctrl+,")
+            .clicked()
+        {
+            self.settings = true;
+        }
+    }
+
+    pub fn settings_dialog(&mut self, ctx: &Context) {
+        let dialog = Modal::new(Id::unique("settings")).show(ctx, |ui| {
+            ui.set_width(420_f32.min((ctx.content_rect().width() - 48.).max(220.)));
+            ui.heading("Settings");
+            ui.add_space(6.);
+            kde::preferences(ui);
+            ui.add_space(8.);
+            ui.separator();
+            ui.strong("Workspace layout");
+            ui.label("Drag the dividers to resize Locations, History and the file list. Double-click a divider to reset its size.");
+            ui.add_space(6.);
+            ui.horizontal(|ui| {
+                if ui.button("Reset layout").clicked() {
+                    self.panes.locations.reset();
+                    self.panes.history.reset();
+                    self.panes.files.reset();
+                    ctx.request_repaint();
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if primary(ui, "Done") {
+                        ui.close();
+                    }
+                });
+            });
+        });
+        if dialog.should_close() {
+            self.settings = false;
+        }
+    }
+}

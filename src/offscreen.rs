@@ -3,16 +3,20 @@ use super::*;
 use epaint::{ImageData, Primitive};
 pub fn save(mut app: App, path: PathBuf) -> ExitCode {
     let ctx = Context::default();
-    ctx.set_visuals(Visuals::light());
+    kde::apply(&ctx);
     let mut atlas = ColorImage::new([1, 1], vec![Color32::WHITE]);
     let mut output = image::RgbImage::from_pixel(1180, 740, image::Rgb([255; 3]));
     for frame in 0..120 {
         let input = RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1180., 740.))),
+            screen_rect: Some(Rect::from_min_size(
+                Pos2::ZERO,
+                vec2(1180., 740.) / ctx.zoom_factor(),
+            )),
             time: Some(frame as f64 / 60.),
             ..Default::default()
         };
         let mut out = ctx.run_ui(input, |ui| {
+            kde::apply(&ctx);
             ui.add_enabled_ui(true, |ui| {
                 if app.dir.is_some() {
                     app.workspace(ui)
@@ -42,14 +46,18 @@ pub fn save(mut app: App, path: PathBuf) -> ExitCode {
         if frame != 119 {
             continue;
         }
+        let to_pixels = emath::TSTransform::from_scaling(out.pixels_per_point);
         for shape in ctx.tessellate(out.shapes, out.pixels_per_point) {
-            let Primitive::Mesh(mesh) = shape.primitive else {
+            let Primitive::Mesh(mut mesh) = shape.primitive else {
                 continue;
             };
+            for vertex in &mut mesh.vertices {
+                vertex.pos = to_pixels * vertex.pos;
+            }
             for t in mesh.indices.as_chunks::<3>().0 {
                 let [a, b, c] = [0, 1, 2].map(|i| mesh.vertices[t[i] as usize]);
                 let bounds = Rect::from_points(&[a.pos, b.pos, c.pos])
-                    .intersect(shape.clip_rect)
+                    .intersect(to_pixels * shape.clip_rect)
                     .intersect(Rect::from_min_size(Pos2::ZERO, vec2(1180., 740.)));
                 let cross = |a: Vec2, b: Vec2| a.x * b.y - a.y * b.x;
                 let u = b.pos - a.pos;

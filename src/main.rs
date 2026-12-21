@@ -1,35 +1,33 @@
+mod kde;
+mod layout;
 mod log;
 mod offscreen;
 mod repo;
 use eframe::egui::*;
 use repo::*;
 use std::{path::PathBuf, process::ExitCode, sync::mpsc};
-const BLUE: Color32 = Color32::from_rgb(98, 61, 185);
-const INK: Color32 = Color32::from_rgb(40, 30, 68);
-const GRAY: Color32 = Color32::from_rgb(95, 111, 130);
-const PAPER: Color32 = Color32::from_rgb(247, 245, 253);
-const MINT: Color32 = Color32::from_rgb(93, 229, 194);
 // Only the painted glyph moves. The pointer target stays fixed.
 fn paint_close(p: &Painter, center: Pos2, response: &Response, ink: Color32) {
+    let colors = kde::palette();
     let down = response.is_pointer_button_down_on();
     let hover = response.hovered();
     let well = Rect::from_center_size(center, vec2(20., 20.));
     if down {
-        p.rect_filled(well, 4, Color32::from_black_alpha(52));
+        p.rect_filled(well, 4, colors.hover);
         p.rect_filled(
             well.translate(vec2(0., 1.)).shrink2(vec2(0., 1.)),
             4,
-            Color32::from_black_alpha(20),
+            colors.accent.gamma_multiply(0.14),
         );
         p.hline(
             well.x_range().shrink(3.),
             well.top() + 1.,
-            Stroke::new(1., Color32::from_black_alpha(100)),
+            Stroke::new(1., colors.muted),
         );
         p.hline(
             well.x_range().shrink(3.),
             well.bottom(),
-            Stroke::new(1., Color32::from_white_alpha(85)),
+            Stroke::new(1., colors.button),
         );
     } else if hover {
         p.rect_filled(well, 4, ink.gamma_multiply(0.10));
@@ -94,16 +92,7 @@ fn main() -> ExitCode {
         "Branchlane",
         opts,
         Box::new(move |cc| {
-            cc.egui_ctx.set_visuals(Visuals::light());
-            cc.egui_ctx.global_style_mut(|s| {
-                s.animation_time = 0.08;
-                let w = &mut s.visuals.widgets;
-                w.hovered.weak_bg_fill = Color32::from_rgb(226, 216, 255);
-                w.active.weak_bg_fill = Color32::from_rgb(195, 175, 250);
-                w.active.expansion = 0.;
-                w.hovered.expansion = 1.;
-                w.active.bg_stroke = Stroke::new(1.5, BLUE);
-            });
+            kde::apply(&cc.egui_ctx);
             Ok(Box::new(app))
         }),
     ) {
@@ -124,6 +113,9 @@ fn main() -> ExitCode {
 }
 #[derive(Default)]
 struct App {
+    panes: layout::Panes,
+    settings: bool,
+    narrow_locations: bool,
     dir: Option<PathBuf>,
     shot: Option<PathBuf>,
     frame: u32,
@@ -150,16 +142,22 @@ struct App {
     focus_search: bool,
 }
 fn primary(ui: &mut Ui, label: &str) -> bool {
+    let colors = kde::palette();
     ui.add(
-        Button::new(RichText::new(label).color(Color32::WHITE).strong())
-            .fill(BLUE)
+        Button::new(RichText::new(label).color(colors.selected_text).strong())
+            .fill(colors.selection)
             .min_size(vec2(88., 29.)),
     )
     .clicked()
 }
 fn cap(ui: &mut Ui, s: &str) {
     ui.add_space(9.);
-    ui.label(RichText::new(s).size(11.).strong().color(GRAY));
+    ui.label(
+        RichText::new(s)
+            .size(11.)
+            .strong()
+            .color(kde::palette().muted),
+    );
     ui.add_space(4.);
 }
 fn panel(c: Color32) -> Frame {
@@ -309,360 +307,598 @@ impl App {
         });
     }
     fn welcome(&mut self, ui: &mut Ui) {
+        let colors = kde::palette();
         let rect = ui.max_rect();
         let p = ui.painter();
-        p.rect_filled(rect, 0, PAPER);
-        let size = vec2(804., 432.);
-        let r = Rect::from_center_size(rect.center(), size);
-        p.rect_filled(r.translate(vec2(0., 5.)), 16, Color32::from_black_alpha(9));
-        p.rect_filled(r, 16, Color32::WHITE);
-        let left = Rect::from_min_size(r.min, vec2(345., 432.));
-        p.rect_filled(
-            left,
-            CornerRadius {
-                nw: 16,
-                sw: 16,
-                ..Default::default()
-            },
-            INK,
-        );
-        let at = |x, y| left.min + vec2(x, y);
-        let label = |x, y, s: &str, n, c| {
-            p.text(at(x, y), Align2::LEFT_TOP, s, FontId::proportional(n), c);
+        p.rect_filled(rect, 0, colors.window);
+        let wide = rect.width() >= 840. && rect.height() >= 460.;
+        let size = if wide {
+            vec2(804., 432.)
+        } else {
+            vec2(444., 396.).min(rect.size())
         };
-        label(36., 41., "Branchlane", 36., Color32::WHITE);
-        label(
-            38.,
-            94.,
-            "A workspace for Git",
-            17.,
-            Color32::from_rgb(184, 163, 235),
-        );
-        for (k, col) in [
-            (0, MINT),
-            (1, Color32::from_rgb(158, 128, 253)),
-            (2, Color32::from_rgb(248, 180, 90)),
-        ] {
-            let y = 315.;
-            let dy = [0., -79., 66.][k];
-            let x = [0., 36., 112.][k];
-            let end = [345., 277., 320.][k];
-            let pts = (0..=100)
-                .map(|i| {
-                    let t = i as f32 / 100.;
-                    let f = (t.min(1. - t) * 4.).min(1.);
-                    at(x + t * (end - x), y + dy * f * f * (3. - 2. * f))
-                })
-                .collect();
-            p.add(Shape::line(pts, Stroke::new(4., col)));
-            for t in [0.32, 0.64] {
-                let c = at(x + t * (end - x), y + dy);
-                p.circle_filled(c, 9., INK);
-                p.circle_stroke(c, 8., Stroke::new(4., col));
+        let r = Rect::from_center_size(rect.center(), size);
+        p.rect_filled(r, 3, colors.view);
+        if wide {
+            let left = Rect::from_min_size(r.min, vec2(345., 432.));
+            let banner = colors.header.lerp_to_gamma(colors.accent, 0.09);
+            p.rect_filled(left, 3, banner);
+            let at = |x, y| left.min + vec2(x, y);
+            let label = |x, y, s: &str, n, c| {
+                p.text(at(x, y), Align2::LEFT_TOP, s, FontId::proportional(n), c);
+            };
+            label(36., 41., "Branchlane", 36., colors.text);
+            label(38., 94., "A workspace for Git", 17., colors.muted);
+            for (k, col) in [
+                (0, colors.accent),
+                (1, colors.positive),
+                (2, colors.negative),
+            ] {
+                let y = 315.;
+                let dy = [0., -79., 66.][k];
+                let x = [0., 36., 112.][k];
+                let end = [345., 277., 320.][k];
+                let pts = (0..=100)
+                    .map(|i| {
+                        let t = i as f32 / 100.;
+                        let f = (t.min(1. - t) * 4.).min(1.);
+                        at(x + t * (end - x), y + dy * f * f * (3. - 2. * f))
+                    })
+                    .collect();
+                p.add(Shape::line(pts, Stroke::new(4., col)));
+                for t in [0.32, 0.64] {
+                    let c = at(x + t * (end - x), y + dy);
+                    p.circle_filled(c, 9., banner);
+                    p.circle_stroke(c, 8., Stroke::new(4., col));
+                }
+            }
+            for x in [36., 277.] {
+                p.circle_filled(at(x, 315.), 8., colors.accent);
             }
         }
-        for x in [36., 277.] {
-            p.circle_filled(at(x, 315.), 8., MINT);
-        }
-        ui.scope_builder(
-            UiBuilder::new().max_rect(Rect::from_min_size(at(389., 45.), vec2(370., 360.))),
-            |ui| {
-                ui.label(RichText::new("Repositories").size(27.).strong().color(INK));
-                ui.add_space(6.);
+        let margin = if wide { vec2(42., 38.) } else { vec2(20., 18.) };
+        let content = Rect::from_min_max(
+            r.min + margin + vec2(if wide { 345. } else { 0. }, 0.),
+            r.max - margin,
+        );
+        ui.scope_builder(UiBuilder::new().max_rect(content), |ui| {
+            ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Choose how you’d like to get started.")
-                        .size(15.)
-                        .color(GRAY),
+                    RichText::new(if wide { "Repositories" } else { "Branchlane" })
+                        .size(25.)
+                        .strong()
+                        .color(colors.text),
                 );
-                ui.add_space(28.);
-                for (i, title) in [
-                    "Open repository                      Ctrl+O",
-                    "Create repository                   Ctrl+N",
-                    "Clone repository",
-                ]
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    self.settings_button(ui)
+                });
+            });
+            ui.add_space(6.);
+            ui.colored_label(colors.muted, "Choose how you’d like to get started.");
+            ui.add_space(if wide { 24. } else { 12. });
+            for (i, (title, key)) in [
+                ("Open repository", "Ctrl+O"),
+                ("Create repository", "Ctrl+N"),
+                ("Clone repository", ""),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let ink = if i == 0 {
+                    colors.selected_text
+                } else {
+                    colors.button_text
+                };
+                let button = Button::new(RichText::new(title).size(16.).color(ink))
+                    .right_text(RichText::new(key).color(ink))
+                    .fill(if i == 0 {
+                        colors.selection
+                    } else {
+                        colors.button
+                    })
+                    .min_size(vec2(ui.available_width(), if wide { 52. } else { 42. }));
+                if ui.add(button).clicked() {
+                    match i {
+                        0 => self.pick(false),
+                        1 => self.pick(true),
+                        _ => self.cloning = true,
+                    }
+                }
+                ui.add_space(8.);
+            }
+            ui.add_space(8.);
+            ui.colored_label(colors.muted, "You can also drop a repository folder here.");
+            ui.add(Label::new(RichText::new(&self.status).color(colors.link)).truncate())
+                .on_hover_text(&self.status);
+        });
+    }
+    fn file_list(&mut self, ui: &mut Ui) {
+        let mut rows = Vec::with_capacity(self.changes.len() + 2);
+        for staged in [true, false] {
+            let mut first = true;
+            for (i, c) in self
+                .changes
                 .iter()
                 .enumerate()
-                {
-                    let b = Button::new(RichText::new(*title).size(16.).color(if i == 0 {
-                        Color32::WHITE
-                    } else {
-                        INK
-                    }))
-                    .fill(if i == 0 { BLUE } else { PAPER })
-                    .corner_radius(7);
-                    if ui.add_sized([370., 52.], b).clicked() {
-                        match i {
-                            0 => self.pick(false),
-                            1 => self.pick(true),
-                            _ => self.cloning = true,
-                        }
-                    }
-                    ui.add_space(8.);
+                .filter(|(_, c)| c.staged == staged)
+            {
+                if first {
+                    rows.push((staged, None));
+                    first = false;
                 }
-                ui.add_space(10.);
-                ui.colored_label(GRAY, "You can also drop a repository folder here.");
-                ui.colored_label(BLUE, &self.status);
-            },
-        );
+                rows.push((c.staged, Some(i)));
+            }
+        }
+        let reserve = if self.file.as_ref().is_some_and(|c| c.code == 'U') {
+            125.
+        } else {
+            96.
+        };
+        let max = (ui.available_height() - reserve).max(60.);
+        let height = self.panes.files.size(82., max);
+        let mut stage = None;
+        let mut preview = None;
+        let area = ScrollArea::vertical()
+            .id_salt("files")
+            .auto_shrink([false, false])
+            .max_height(height)
+            .min_scrolled_height(0.)
+            .show_rows(ui, 26., rows.len(), |ui, visible| {
+                for (staged, index) in &rows[visible] {
+                    let Some(index) = index else {
+                        let title = if *staged { "STAGED" } else { "UNSTAGED" };
+                        ui.allocate_ui_with_layout(
+                            vec2(ui.available_width(), 26.),
+                            Layout::left_to_right(Align::Center),
+                            |ui| {
+                                ui.label(
+                                    RichText::new(title)
+                                        .size(11.)
+                                        .strong()
+                                        .color(kde::palette().muted),
+                                );
+                            },
+                        );
+                        continue;
+                    };
+                    let c = &self.changes[*index];
+                    ui.horizontal(|ui| {
+                        if ui
+                            .add_sized(
+                                [72., 26.],
+                                Button::new(if *staged { "Unstage" } else { "Stage" }),
+                            )
+                            .clicked()
+                        {
+                            stage = Some(c.clone());
+                        }
+                        if ui
+                            .add(
+                                Button::selectable(
+                                    self.file.as_ref() == Some(c),
+                                    (format!("{}   {}", c.code, c.file), Atom::grow()),
+                                )
+                                .truncate()
+                                .min_size(vec2(ui.available_width(), 26.)),
+                            )
+                            .on_hover_text(&c.file)
+                            .clicked()
+                        {
+                            preview = Some(c.clone());
+                        }
+                    });
+                }
+            });
+        ui.add_space(6.);
+        self.panes.files.handle(ui, area.inner_rect, true, 82., max);
+        if let Some(c) = stage {
+            if !c.staged {
+                self.run(&["add", "--", &c.file])
+            } else if git(
+                self.dir.as_ref().unwrap(),
+                &["rev-parse", "--verify", "HEAD"],
+            )
+            .is_ok()
+            {
+                self.run(&["restore", "--staged", "--", &c.file])
+            } else {
+                self.run(&["rm", "--cached", "--", &c.file])
+            }
+        } else if let Some(c) = preview {
+            self.working(Some(c));
+        }
     }
+
     fn workspace(&mut self, ui: &mut Ui) {
         let d = self.dir.clone().unwrap();
-        Panel::top("tools").frame(panel(INK)).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("BRANCHLANE")
-                        .color(Color32::WHITE)
-                        .size(17.)
-                        .strong(),
-                );
-                ui.separator();
-                if ui.button("Open…").clicked() {
-                    self.pick(false)
-                }
-                ui.colored_label(MINT, d.file_name().unwrap_or_default().to_string_lossy());
-                ui.colored_label(Color32::WHITE, &self.branch);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    for (name, args) in [
-                        ("Push", vec!["push"]),
-                        ("Pull", vec!["pull", "--ff-only"]),
-                        ("Fetch", vec!["fetch", "--all"]),
-                        ("Stash", vec!["stash", "push"]),
-                    ] {
-                        if ui.button(name).clicked() {
-                            self.ask(&args)
-                        }
-                    }
-                    if ui.button("Refresh").clicked() {
-                        self.refresh_feedback()
-                    }
-                });
-            });
-        });
-        Panel::bottom("status").frame(panel(PAPER)).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(format!(
-                    "{} change{}",
-                    self.changes.len(),
-                    if self.changes.len() == 1 { "" } else { "s" }
-                ));
-                ui.separator();
-                let s = if self.status.is_empty() {
-                    format!("{} commits loaded   ·   F5 to refresh", self.history.len())
-                } else {
-                    self.status.clone()
-                };
-                if self.worker.is_some() {
-                    ui.spinner();
-                }
-                ui.add(Label::new(&s).truncate()).on_hover_text(&s);
-            });
-        });
-        Panel::left("locations")
-            .default_size(192.)
-            .frame(panel(PAPER))
+        let colors = kde::palette();
+        let narrow = ui.available_width() < 730.;
+        let compact = ui.available_width() < 850.;
+        Panel::top("tools")
+            .resizable(false)
+            .frame(
+                Frame::new()
+                    .fill(colors.header)
+                    .inner_margin(Margin::symmetric(10, 8)),
+            )
             .show(ui, |ui| {
-                ui.heading("Locations");
-                ui.add_space(8.);
-                if ui
-                    .selectable_label(
-                        self.selected.is_empty(),
-                        format!("Changes   {}", self.changes.len()),
-                    )
-                    .clicked()
-                {
-                    self.working(None);
-                    self.refresh()
-                }
-                if ui
-                    .selectable_label(
-                        self.filter.is_empty() && !self.selected.is_empty(),
-                        "All commits",
-                    )
-                    .clicked()
-                {
-                    self.filter.clear();
-                    self.refresh();
-                    if let Some(c) = self.history.first() {
-                        self.select(c.id.clone())
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().interact_size.y = 28.;
+                    if !compact {
+                        ui.label(
+                            RichText::new("Branchlane")
+                                .color(colors.text)
+                                .size(17.)
+                                .strong(),
+                        );
+                        ui.separator();
                     }
-                }
-                ui.separator();
-                ui.add(TextEdit::singleline(&mut self.new_branch).hint_text("New branch name"));
-                if ui.button("+ Create branch").clicked() && !self.new_branch.is_empty() {
-                    self.ask(&["switch", "-c", &self.new_branch.clone()])
-                }
-                ScrollArea::vertical().show(ui, |ui| {
-                    for (prefix, name) in [
-                        ("refs/heads/", "BRANCHES"),
-                        ("refs/remotes/", "REMOTES"),
-                        ("refs/tags/", "TAGS"),
-                        ("refs/stash", "STASH"),
-                    ] {
-                        cap(ui, name);
-                        for full in self.refs.clone() {
-                            if let Some(short) = full.strip_prefix(prefix) {
-                                let title = if short.is_empty() { "stash" } else { short };
-                                let res = ui.selectable_label(
-                                    self.filter == full,
-                                    if title == self.branch {
-                                        format!("{title}  (current)")
-                                    } else {
-                                        format!("    {title}")
-                                    },
-                                );
-                                if res.clicked() {
-                                    self.filter = full.clone();
-                                    self.refresh();
-                                    if let Some(commit) = self.history.first() {
-                                        self.select(commit.id.clone())
+                    if ui
+                        .button("Open…")
+                        .on_hover_text("Open repository  Ctrl+O")
+                        .clicked()
+                    {
+                        self.pick(false);
+                    }
+                    if narrow
+                        && ui
+                            .button(if self.narrow_locations {
+                                "History"
+                            } else {
+                                "Locations"
+                            })
+                            .clicked()
+                    {
+                        self.narrow_locations = !self.narrow_locations;
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        self.settings_button(ui);
+                        ui.separator();
+                        let actions = [
+                            ("Push", &["push"][..]),
+                            ("Pull", &["pull", "--ff-only"][..]),
+                            ("Fetch", &["fetch", "--all"][..]),
+                            ("Stash", &["stash", "push"][..]),
+                        ];
+                        if compact {
+                            ui.menu_button("Git", |ui| {
+                                for (name, args) in actions {
+                                    if ui.button(name).clicked() {
+                                        self.ask(args);
+                                        ui.close();
                                     }
                                 }
-                                if res.double_clicked() && name == "BRANCHES" {
-                                    self.ask(&["switch", "--", short])
+                            });
+                        } else {
+                            for (name, args) in actions {
+                                if ui.button(name).clicked() {
+                                    self.ask(args);
                                 }
-                                res.context_menu(|ui| {
-                                    if name == "BRANCHES" && title != self.branch {
-                                        if ui.button("Switch branch").clicked() {
-                                            self.ask(&["switch", "--", short]);
-                                            ui.close()
-                                        }
-                                        if ui.button("Merge into current branch").clicked() {
-                                            self.ask(&["merge", "--no-edit", &full]);
-                                            ui.close()
-                                        }
-                                    }
-                                    if name == "STASH" && ui.button("Apply stash").clicked() {
-                                        self.ask(&["stash", "apply"]);
-                                        ui.close()
-                                    }
-                                });
                             }
                         }
-                    }
+                        if ui
+                            .button("Refresh")
+                            .on_hover_text("Reload repository  F5")
+                            .clicked()
+                        {
+                            self.refresh_feedback()
+                        }
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                            let name = d.file_name().unwrap_or_default().to_string_lossy();
+                            ui.add(
+                                Label::new(
+                                    RichText::new(format!("{name}   /   {}", self.branch))
+                                        .strong()
+                                        .color(colors.text),
+                                )
+                                .truncate(),
+                            )
+                            .on_hover_text(format!(
+                                "{}\n{}",
+                                d.display(),
+                                self.branch
+                            ));
+                        });
+                    });
                 });
             });
-        Panel::left("history")
-            .default_size(355.)
-            .frame(panel(Color32::WHITE))
+        Panel::bottom("status")
+            .resizable(false)
+            .frame(
+                Frame::new()
+                    .fill(colors.window)
+                    .inner_margin(Margin::symmetric(10, 6)),
+            )
             .show(ui, |ui| {
-                ui.heading("History");
-                ui.add_space(7.);
-                let input = ui.add(
-                    TextEdit::singleline(&mut self.query)
-                        .desired_width(f32::INFINITY)
-                        .hint_text("Search commits, authors, hashes"),
-                );
-                if std::mem::take(&mut self.focus_search) {
-                    input.request_focus()
-                }
-                ui.add_space(6.);
-                if !self.filter.is_empty() {
-                    let mark = IdSalt::new("clear-filter");
-                    let button =
-                        Button::new((Atom::custom(mark, vec2(22., 22.)), self.filter.as_str()))
-                            .fill(PAPER)
-                            .atom_ui(ui);
-                    if let Some(r) = button.rect(mark) {
-                        paint_close(ui.painter(), r.center(), &button.response, INK);
+                ui.horizontal(|ui| {
+                    ui.label(format!(
+                        "{} change{}",
+                        self.changes.len(),
+                        if self.changes.len() == 1 { "" } else { "s" }
+                    ));
+                    ui.separator();
+                    let s = if self.status.is_empty() {
+                        format!("{} commits loaded   ·   F5 to refresh", self.history.len())
+                    } else {
+                        self.status.clone()
+                    };
+                    if self.worker.is_some() {
+                        ui.spinner();
                     }
-                    if button
-                        .response
-                        .on_hover_text("Clear history filter")
+                    ui.add(Label::new(&s).truncate()).on_hover_text(&s);
+                });
+            });
+        if !narrow || self.narrow_locations {
+            let max = ui.available_width() - if narrow { 310. } else { 540. };
+            let locations = Panel::left("locations")
+                .exact_size(self.panes.locations.size(162., max))
+                .resizable(false)
+                .frame(panel(colors.window))
+                .show(ui, |ui| {
+                    ui.heading("Locations");
+                    ui.add_space(8.);
+                    if ui
+                        .selectable_label(
+                            self.selected.is_empty(),
+                            format!("Changes   {}", self.changes.len()),
+                        )
+                        .clicked()
+                    {
+                        self.working(None);
+                        self.refresh()
+                    }
+                    if ui
+                        .selectable_label(
+                            self.filter.is_empty() && !self.selected.is_empty(),
+                            "All commits",
+                        )
                         .clicked()
                     {
                         self.filter.clear();
-                        self.refresh()
+                        self.refresh();
+                        if let Some(c) = self.history.first() {
+                            self.select(c.id.clone())
+                        }
                     }
-                }
-                let q = self.query.to_lowercase();
-                let mut id = None;
-                ScrollArea::vertical().show(ui, |ui| {
-                    for c in &self.history {
-                        if !q.is_empty()
-                            && !format!("{} {} {} {}", c.id, c.subject, c.refs, c.info)
-                                .to_lowercase()
-                                .contains(&q)
-                        {
-                            continue;
-                        }
-                        let (r, response) =
-                            ui.allocate_exact_size(vec2(ui.available_width(), 62.), Sense::click());
-                        if response.clicked() {
-                            id = Some(c.id.clone())
-                        }
-                        if !ui.is_rect_visible(r) {
-                            continue;
-                        }
-                        let p = ui
-                            .painter()
-                            .with_clip_rect(r.expand2(vec2(0., ui.spacing().item_spacing.y)));
-                        if self.selected == c.id || response.hovered() {
-                            p.rect_filled(
-                                r,
-                                4,
-                                if response.is_pointer_button_down_on() {
-                                    Color32::from_rgb(198, 176, 253)
-                                } else if self.selected == c.id {
-                                    Color32::from_rgb(232, 223, 255)
-                                } else {
-                                    PAPER
-                                },
-                            );
-                            if self.selected == c.id {
-                                p.vline(r.left(), r.y_range(), Stroke::new(3., BLUE));
-                            }
-                        }
-                        let point = |i: usize, y| pos2(r.left() + 12. + 14. * i as f32, y);
-                        let color =
-                            |i: usize| [BLUE, MINT, Color32::ORANGE, Color32::PURPLE][i % 4];
-                        let mut lanes = c.lane;
-                        if q.is_empty() {
-                            for i in 0..c.incoming {
-                                p.line_segment(
-                                    [point(i, r.top()), point(i, r.center().y)],
-                                    Stroke::new(2., color(i)),
-                                );
-                            }
-                            for &(i, j) in &c.edges {
-                                lanes = lanes.max(i).max(j);
-                                let st = Stroke::new(2., color(j));
-                                p.line_segment(
-                                    [
-                                        point(i, r.center().y),
-                                        point(j, r.bottom() + ui.spacing().item_spacing.y),
-                                    ],
-                                    st,
-                                );
-                            }
-                        }
-                        p.circle_filled(point(c.lane, r.center().y), 5., color(c.lane));
-                        let x = point(lanes, 0.).x + 16.;
-                        for (y, t, size, col) in [
-                            (5., c.subject.clone(), 15., INK),
-                            (25., c.info.clone(), 12., GRAY),
-                            (42., format!("{}  {}", &c.id[..8], c.refs), 11., BLUE),
+                    ui.separator();
+                    ui.add(TextEdit::singleline(&mut self.new_branch).hint_text("New branch name"));
+                    if ui.button("+ Create branch").clicked() && !self.new_branch.is_empty() {
+                        self.ask(&["switch", "-c", &self.new_branch.clone()])
+                    }
+                    ScrollArea::vertical().show(ui, |ui| {
+                        for (prefix, name) in [
+                            ("refs/heads/", "BRANCHES"),
+                            ("refs/remotes/", "REMOTES"),
+                            ("refs/tags/", "TAGS"),
+                            ("refs/stash", "STASH"),
                         ] {
-                            p.text(
-                                pos2(x, r.top() + y),
-                                Align2::LEFT_TOP,
-                                t,
-                                FontId::proportional(size),
-                                col,
-                            );
+                            cap(ui, name);
+                            for full in self.refs.clone() {
+                                if let Some(short) = full.strip_prefix(prefix) {
+                                    let title = if short.is_empty() { "stash" } else { short };
+                                    let res = ui
+                                        .add(
+                                            Button::selectable(
+                                                self.filter == full,
+                                                (
+                                                    if name == "BRANCHES" && title == self.branch {
+                                                        format!("{title}  (current)")
+                                                    } else {
+                                                        title.to_owned()
+                                                    },
+                                                    Atom::grow(),
+                                                ),
+                                            )
+                                            .truncate()
+                                            .min_size(vec2(ui.available_width(), 26.)),
+                                        )
+                                        .on_hover_text(title);
+                                    if res.clicked() {
+                                        self.filter = full.clone();
+                                        self.refresh();
+                                        if let Some(commit) = self.history.first() {
+                                            self.select(commit.id.clone())
+                                        }
+                                    }
+                                    if res.double_clicked() && name == "BRANCHES" {
+                                        self.ask(&["switch", "--", short])
+                                    }
+                                    res.context_menu(|ui| {
+                                        if name == "BRANCHES" && title != self.branch {
+                                            if ui.button("Switch branch").clicked() {
+                                                self.ask(&["switch", "--", short]);
+                                                ui.close()
+                                            }
+                                            if ui.button("Merge into current branch").clicked() {
+                                                self.ask(&["merge", "--no-edit", &full]);
+                                                ui.close()
+                                            }
+                                        }
+                                        if name == "STASH" && ui.button("Apply stash").clicked() {
+                                            self.ask(&["stash", "apply"]);
+                                            ui.close()
+                                        }
+                                    });
+                                }
+                            }
                         }
-                        response.on_hover_text(&c.subject);
+                    });
+                });
+            self.panes
+                .locations
+                .handle(ui, locations.response.rect, false, 162., max);
+        }
+        if !narrow || !self.narrow_locations {
+            let max = ui.available_width() - 320.;
+            let history = Panel::left("history")
+                .exact_size(self.panes.history.size(220., max))
+                .resizable(false)
+                .frame(panel(colors.view))
+                .show(ui, |ui| {
+                    ui.heading("History");
+                    ui.add_space(7.);
+                    let input = ui.add(
+                        TextEdit::singleline(&mut self.query)
+                            .desired_width(f32::INFINITY)
+                            .hint_text("Search commits, authors, hashes"),
+                    );
+                    if std::mem::take(&mut self.focus_search) {
+                        input.request_focus()
                     }
-                    if self.history.len() == self.count && ui.button("Load more").clicked() {
+                    ui.add_space(6.);
+                    if !self.filter.is_empty() {
+                        let mark = IdSalt::new("clear-filter");
+                        let button =
+                            Button::new((Atom::custom(mark, vec2(22., 22.)), self.filter.as_str()))
+                                .truncate()
+                                .fill(colors.alternate)
+                                .atom_ui(ui);
+                        if let Some(r) = button.rect(mark) {
+                            paint_close(ui.painter(), r.center(), &button.response, colors.text);
+                        }
+                        if button
+                            .response
+                            .on_hover_text("Clear history filter")
+                            .clicked()
+                        {
+                            self.filter.clear();
+                            self.refresh()
+                        }
+                    }
+                    let q = self.query.to_lowercase();
+                    let mut id = None;
+                    let filtered = (!q.is_empty()).then(|| {
+                        self.history
+                            .iter()
+                            .filter(|c| {
+                                format!("{} {} {} {}", c.id, c.subject, c.refs, c.info)
+                                    .to_lowercase()
+                                    .contains(&q)
+                            })
+                            .collect::<Vec<_>>()
+                    });
+                    let count = filtered.as_ref().map_or(self.history.len(), Vec::len);
+                    let more = usize::from(self.history.len() == self.count);
+                    let mut load_more = false;
+                    let mut list = ScrollArea::vertical().id_salt("history-list");
+                    if input.changed() {
+                        list = list.vertical_scroll_offset(0.);
+                    }
+                    list.show_rows(ui, 62., count + more, |ui, rows| {
+                        for row in rows {
+                            if row == count {
+                                load_more = ui.button("Load more").clicked();
+                                continue;
+                            }
+                            let c = filtered
+                                .as_ref()
+                                .map_or_else(|| &self.history[row], |commits| commits[row]);
+                            let (r, response) = ui.allocate_exact_size(
+                                vec2(ui.available_width(), 62.),
+                                Sense::click(),
+                            );
+                            if response.clicked() {
+                                id = Some(c.id.clone())
+                            }
+                            if !ui.is_rect_visible(r) {
+                                continue;
+                            }
+                            let p = ui.painter().with_clip_rect(
+                                r.expand2(vec2(0., ui.spacing().item_spacing.y))
+                                    .intersect(ui.clip_rect()),
+                            );
+                            let selected = self.selected == c.id;
+                            let ink = |color| {
+                                if selected {
+                                    colors.selected_text
+                                } else {
+                                    color
+                                }
+                            };
+                            if selected || response.hovered() {
+                                p.rect_filled(
+                                    r,
+                                    4,
+                                    if response.is_pointer_button_down_on() {
+                                        colors.selection.lerp_to_gamma(colors.text, 0.12)
+                                    } else if self.selected == c.id {
+                                        colors.selection
+                                    } else {
+                                        colors.view.lerp_to_gamma(colors.hover, 0.18)
+                                    },
+                                );
+                                if self.selected == c.id {
+                                    p.vline(
+                                        r.left(),
+                                        r.y_range(),
+                                        Stroke::new(3., colors.selected_text),
+                                    );
+                                }
+                            }
+                            let point = |i: usize, y| pos2(r.left() + 12. + 14. * i as f32, y);
+                            let color = |i: usize| {
+                                ink(
+                                    [colors.accent, colors.positive, colors.negative, colors.link]
+                                        [i % 4],
+                                )
+                            };
+                            let mut lanes = c.lane;
+                            if q.is_empty() {
+                                for i in 0..c.incoming {
+                                    p.line_segment(
+                                        [point(i, r.top()), point(i, r.center().y)],
+                                        Stroke::new(2., color(i)),
+                                    );
+                                }
+                                for &(i, j) in &c.edges {
+                                    lanes = lanes.max(i).max(j);
+                                    let st = Stroke::new(2., color(j));
+                                    p.line_segment(
+                                        [
+                                            point(i, r.center().y),
+                                            point(j, r.bottom() + ui.spacing().item_spacing.y),
+                                        ],
+                                        st,
+                                    );
+                                }
+                            }
+                            p.circle_filled(point(c.lane, r.center().y), 5., color(c.lane));
+                            let x = point(lanes, 0.).x + 16.;
+                            for (y, t, size, col) in [
+                                (5., c.subject.clone(), 15., ink(colors.text)),
+                                (25., c.info.clone(), 12., ink(colors.muted)),
+                                (
+                                    42.,
+                                    format!("{}  {}", &c.id[..8], c.refs),
+                                    11.,
+                                    ink(colors.link),
+                                ),
+                            ] {
+                                p.text(
+                                    pos2(x, r.top() + y),
+                                    Align2::LEFT_TOP,
+                                    t,
+                                    FontId::proportional(size),
+                                    col,
+                                );
+                            }
+                            response.on_hover_text(&c.subject);
+                        }
+                    });
+                    if load_more {
                         self.count += 300;
                         self.refresh()
                     }
+                    if let Some(id) = id {
+                        self.select(id)
+                    }
                 });
-                if let Some(id) = id {
-                    self.select(id)
-                }
-            });
+            self.panes
+                .history
+                .handle(ui, history.response.rect, false, 220., max);
+        }
         CentralPanel::default()
-            .frame(panel(Color32::WHITE))
+            .frame(panel(colors.view))
             .show(ui, |ui| {
                 if self.selected.is_empty() {
                     ui.heading("Working tree");
@@ -674,13 +910,18 @@ impl App {
                         && ready
                         && !self.message.trim().is_empty()
                         && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
-                    ui.add(
-                        TextEdit::multiline(&mut self.message)
-                            .desired_rows(2)
-                            .desired_width(f32::INFINITY)
-                            .hint_text("Commit message"),
-                    );
-                    ui.horizontal(|ui| {
+                    ScrollArea::vertical()
+                        .id_salt("commit-message")
+                        .max_height((ui.available_height() * 0.25).max(52.))
+                        .show(ui, |ui| {
+                            ui.add(
+                                TextEdit::multiline(&mut self.message)
+                                    .desired_rows(2)
+                                    .desired_width(f32::INFINITY)
+                                    .hint_text("Commit message"),
+                            );
+                        });
+                    ui.horizontal_wrapped(|ui| {
                         ui.add_enabled_ui(ready && !self.message.trim().is_empty(), |ui| {
                             if primary(ui, "Commit") || shortcut {
                                 self.run(&["commit", "-m", &self.message.clone()])
@@ -719,50 +960,9 @@ impl App {
                     } else if self.changes.is_empty() {
                         ui.label("Working tree is clean.");
                     }
-                    ScrollArea::vertical()
-                        .id_salt("files")
-                        .max_height(190.)
-                        .show(ui, |ui| {
-                            for staged in [true, false] {
-                                let files: Vec<_> = self
-                                    .changes
-                                    .iter()
-                                    .filter(|c| c.staged == staged)
-                                    .cloned()
-                                    .collect();
-                                if files.is_empty() {
-                                    continue;
-                                }
-                                cap(ui, if staged { "STAGED" } else { "UNSTAGED" });
-                                for c in files {
-                                    ui.horizontal(|ui| {
-                                        if ui
-                                            .small_button(if staged { "Unstage" } else { "Stage" })
-                                            .clicked()
-                                        {
-                                            if !staged {
-                                                self.run(&["add", "--", &c.file])
-                                            } else if git(&d, &["rev-parse", "--verify", "HEAD"])
-                                                .is_ok()
-                                            {
-                                                self.run(&["restore", "--staged", "--", &c.file])
-                                            } else {
-                                                self.run(&["rm", "--cached", "--", &c.file])
-                                            }
-                                        }
-                                        if ui
-                                            .selectable_label(
-                                                self.file.as_ref() == Some(&c),
-                                                format!("{}   {}", c.code, c.file),
-                                            )
-                                            .clicked()
-                                        {
-                                            self.working(Some(c.clone()))
-                                        }
-                                    });
-                                }
-                            }
-                        });
+                    if !self.changes.is_empty() {
+                        self.file_list(ui);
+                    }
                     if let Some(c) = self.file.clone().filter(|c| c.code == 'U') {
                         ui.horizontal(|ui| {
                             ui.label("Resolve, then stage");
@@ -774,7 +974,7 @@ impl App {
                         });
                     }
                 } else {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.heading("Commit");
                         if ui.button("Copy ID").clicked() {
                             ui.ctx().copy_text(self.selected.clone());
@@ -830,6 +1030,13 @@ impl App {
     }
 }
 fn draw(ui: &mut Ui, s: &str) {
+    let colors = kde::palette();
+    let diff = |color| {
+        (
+            colors.text.lerp_to_gamma(color, 0.55),
+            colors.view.lerp_to_gamma(color, 0.14),
+        )
+    };
     let height = ui.text_style_height(&TextStyle::Monospace);
     let step = height + ui.spacing().item_spacing.y;
     let count = s.lines().count();
@@ -838,16 +1045,10 @@ fn draw(ui: &mut Ui, s: &str) {
     ui.add_space(start as f32 * step);
     for line in s.lines().skip(start).take(end - start) {
         let (color, bg) = match line.as_bytes().first() {
-            Some(b'+') => (
-                Color32::from_rgb(14, 104, 74),
-                Color32::from_rgb(219, 248, 233),
-            ),
-            Some(b'-') => (
-                Color32::from_rgb(171, 48, 63),
-                Color32::from_rgb(255, 230, 232),
-            ),
-            Some(b'@') => (BLUE, PAPER),
-            _ => (INK, Color32::TRANSPARENT),
+            Some(b'+') => diff(colors.positive),
+            Some(b'-') => diff(colors.negative),
+            Some(b'@') => (colors.link, colors.alternate),
+            _ => (colors.text, Color32::TRANSPARENT),
         };
         ui.add(
             Label::new(
@@ -863,7 +1064,13 @@ fn draw(ui: &mut Ui, s: &str) {
 }
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        self.draw(ui)
+    }
+}
+impl App {
+    fn draw(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
+        kde::apply(&ctx);
         if let Some(path) = &self.shot {
             self.frame += 1;
             ctx.request_repaint();
@@ -900,7 +1107,11 @@ impl eframe::App for App {
                 }
             }
         }
-        let free = self.confirm.is_none() && !self.cloning && self.worker.is_none();
+        let idle = self.confirm.is_none() && !self.cloning && self.worker.is_none();
+        if idle && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Comma)) {
+            self.settings = !self.settings;
+        }
+        let free = idle && !self.settings;
         if free {
             if let Some(p) = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_owned()))
             {
@@ -915,6 +1126,7 @@ impl eframe::App for App {
                 }
             }
             if ctx.input(|i| i.modifiers.command && i.key_pressed(Key::F)) {
+                self.narrow_locations = false;
                 self.focus_search = true
             }
         }
@@ -925,6 +1137,9 @@ impl eframe::App for App {
                 self.workspace(ui)
             }
         });
+        if self.settings {
+            self.settings_dialog(&ctx);
+        }
         if self.cloning {
             Window::new("Clone repository")
                 .collapsible(false)

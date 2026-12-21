@@ -289,3 +289,104 @@ fn opening_repository_preserves_trailing_newline() {
         assert_eq!(app.dir.as_ref(), Some(&dir.canonicalize().unwrap()));
     }
 }
+
+fn render(app: &mut App, ctx: &Context, size: Vec2, events: Vec<Event>) -> FullOutput {
+    let mut out = ctx.run_ui(
+        RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+            events,
+            ..Default::default()
+        },
+        |ui| app.draw(ui),
+    );
+    out.textures_delta.clear();
+    out
+}
+
+fn button_center(out: &FullOutput, name: &str) -> Pos2 {
+    out.shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            Shape::Text(t) if t.galley.text() == name => Some(t.visual_bounding_rect().center()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("missing {name}"))
+}
+
+fn drag(app: &mut App, ctx: &Context, start: Pos2, end: Pos2) {
+    for (pos, state) in [(start, Some(true)), (end, None), (end, Some(false))] {
+        let mut events = vec![Event::PointerMoved(pos)];
+        if let Some(pressed) = state {
+            events.push(Event::PointerButton {
+                pos,
+                pressed,
+                button: PointerButton::Primary,
+                modifiers: Modifiers::NONE,
+            });
+        }
+        render(app, ctx, vec2(1180., 740.), events);
+    }
+}
+
+#[test]
+fn settings_and_resizable_workspace() {
+    let (tmp, mut app) = setup();
+    fs::write(tmp.path().join("tome"), "magic").unwrap();
+    app.refresh();
+    let ctx = Context::default();
+    let size = vec2(1180., 740.);
+    render(&mut app, &ctx, size, vec![]);
+    let mut original = vec![];
+    for (key, delta) in [
+        ("locations_width", vec2(32., 0.)),
+        ("history_width", vec2(32., 0.)),
+        ("files_height", vec2(0., 32.)),
+    ] {
+        let id = Id::unique(("divider", key));
+        render(&mut app, &ctx, size, vec![]);
+        let pos = ctx.read_response(id).unwrap().rect.center();
+        original.push((id, pos));
+        drag(&mut app, &ctx, pos, pos + delta);
+        render(&mut app, &ctx, size, vec![]);
+        let moved = ctx.read_response(id).unwrap().rect.center();
+        assert!(
+            ((moved - pos).dot(delta.normalized()) - delta.length()).abs() <= 1.,
+            "{key} {pos:?} {moved:?}"
+        );
+    }
+    let settings = button_center(&render(&mut app, &ctx, size, vec![]), "Settings");
+    drag(&mut app, &ctx, settings, settings);
+    assert!(app.settings);
+    render(&mut app, &ctx, size, vec![]);
+    let reset = button_center(&render(&mut app, &ctx, size, vec![]), "Reset layout");
+    drag(&mut app, &ctx, reset, reset);
+    let done = button_center(&render(&mut app, &ctx, size, vec![]), "Done");
+    drag(&mut app, &ctx, done, done);
+    assert!(!app.settings);
+    render(&mut app, &ctx, size, vec![]);
+    assert_eq!(
+        ctx.read_response(original[0].0).unwrap().rect.center().x,
+        204.
+    );
+    assert_eq!(
+        ctx.read_response(original[1].0).unwrap().rect.center().x,
+        564.
+    );
+}
+
+#[test]
+fn compact_toolbar_and_welcome_keep_settings_reachable() {
+    let (_tmp, app) = setup();
+    for mut view in [app, App::default()] {
+        let ctx = Context::default();
+        for size in [vec2(900., 560.), vec2(643., 400.)] {
+            render(&mut view, &ctx, size, vec![]);
+            let out = render(&mut view, &ctx, size, vec![]);
+            let pos = button_center(&out, "Settings");
+            assert!(Rect::from_min_size(Pos2::ZERO, size).contains(pos));
+            if view.dir.is_some() {
+                assert!(button_center(&out, "Commit").x < size.x);
+            }
+        }
+    }
+}
