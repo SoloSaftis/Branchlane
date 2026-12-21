@@ -332,14 +332,19 @@ pub fn apply(ctx: &Context) {
         v.selection.bg_fill = p.selection;
         v.selection.stroke = egui::Stroke::new(1., p.selected_text);
         v.text_cursor.stroke = egui::Stroke::new(1.5, p.text);
-        v.window_corner_radius = 2.into();
-        v.menu_corner_radius = 1.into();
+        v.window_corner_radius = 10.into();
+        v.menu_corner_radius = 7.into();
         let edge = p.window.lerp_to_gamma(p.text, 0.22);
         v.window_stroke = egui::Stroke::new(1., edge);
         let w = &mut v.widgets;
         for (widget, fill, ink, border) in [
             (&mut w.noninteractive, p.window, p.text, edge),
-            (&mut w.inactive, p.button, p.button_text, edge),
+            (
+                &mut w.inactive,
+                p.button,
+                p.button_text,
+                p.window.lerp_to_gamma(p.text, 0.13),
+            ),
             (
                 &mut w.hovered,
                 p.button.lerp_to_gamma(p.hover, 0.55),
@@ -359,7 +364,7 @@ pub fn apply(ctx: &Context) {
             widget.bg_stroke = egui::Stroke::new(1., border);
             widget.bg_fill = fill;
             widget.weak_bg_fill = fill;
-            widget.corner_radius = 1.into();
+            widget.corner_radius = 5.into();
             widget.expansion = 0.;
         }
         s.visuals = v;

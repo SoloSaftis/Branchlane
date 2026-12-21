@@ -161,6 +161,7 @@ fn primary(ui: &mut Ui, label: &str) -> bool {
     let colors = kde::palette();
     ui.add(
         Button::new(RichText::new(label).color(colors.selected_text).strong())
+            .corner_radius(6)
             .fill(colors.selection)
             .min_size(vec2(88., 29.)),
     )
@@ -334,11 +335,20 @@ impl App {
             vec2(444., 396.).min(rect.size())
         };
         let r = Rect::from_center_size(rect.center(), size);
-        p.rect_filled(r, 3, colors.view);
+        p.rect_filled(r, 12, colors.view);
         if wide {
             let left = Rect::from_min_size(r.min, vec2(345., 432.));
             let banner = colors.header.lerp_to_gamma(colors.accent, 0.09);
-            p.rect_filled(left, 3, banner);
+            p.rect_filled(
+                left,
+                CornerRadius {
+                    nw: 12,
+                    sw: 12,
+                    ne: 0,
+                    se: 0,
+                },
+                banner,
+            );
             let at = |x, y| left.min + vec2(x, y);
             let label = |x, y, s: &str, n, c| {
                 p.text(at(x, y), Align2::LEFT_TOP, s, FontId::proportional(n), c);
@@ -407,6 +417,7 @@ impl App {
                     colors.button_text
                 };
                 let button = Button::new(RichText::new(title).size(16.).color(ink))
+                    .corner_radius(8)
                     .right_text(RichText::new(key).color(ink))
                     .fill(if i == 0 {
                         colors.selection
@@ -541,6 +552,11 @@ impl App {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().interact_size.y = 28.;
+                    // Show toolbar wells on hover, focus and press.
+                    let idle = &mut ui.visuals_mut().widgets.inactive;
+                    idle.weak_bg_fill = Color32::TRANSPARENT;
+                    idle.bg_stroke = Stroke::NONE;
+                    idle.fg_stroke.color = colors.text;
                     if !compact {
                         ui.label(
                             RichText::new("Branchlane")
@@ -836,7 +852,7 @@ impl App {
                             if selected || response.hovered() {
                                 p.rect_filled(
                                     r,
-                                    4,
+                                    7,
                                     if response.is_pointer_button_down_on() {
                                         colors.selection.lerp_to_gamma(colors.text, 0.12)
                                     } else if self.selected == c.id {
@@ -848,7 +864,7 @@ impl App {
                                 if self.selected == c.id {
                                     p.vline(
                                         r.left(),
-                                        r.y_range(),
+                                        r.top() + 7. ..=r.bottom() - 7.,
                                         Stroke::new(3., colors.selected_text),
                                     );
                                 }
@@ -1016,7 +1032,14 @@ impl App {
                         }
                     });
                 }
-                ui.separator();
+                if self.selected.is_empty()
+                    && !self.changes.is_empty()
+                    && self.file.as_ref().is_none_or(|f| f.code != 'U')
+                {
+                    ui.add_space(6.);
+                } else {
+                    ui.separator();
+                }
                 let mut action = None;
                 ScrollArea::both()
                     .id_salt((
