@@ -281,7 +281,7 @@ fn load_fonts(specs: &[String; 2]) -> egui::FontDefinitions {
     }
     defs
 }
-fn scale() -> u16 {
+pub fn scale() -> u16 {
     get("scale")
         .and_then(|s| s.parse().ok())
         .unwrap_or(100u16)
@@ -452,6 +452,18 @@ pub fn preferences(ui: &mut Ui) -> bool {
     } else {
         false
     }
+}
+
+pub fn choices() -> Vec<String> {
+    let mut keys = STATE.with_borrow(|s| s.available.keys().cloned().collect::<Vec<_>>());
+    keys.extend([
+        "BreezeLight".into(),
+        "BreezeDark".into(),
+        "Follow KDE".into(),
+    ]);
+    keys.sort();
+    keys.dedup();
+    keys
 }
 
 #[cfg(test)]

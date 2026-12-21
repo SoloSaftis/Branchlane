@@ -1,6 +1,9 @@
+mod commands;
+mod help;
 mod kde;
 mod layout;
 mod log;
+mod mcp;
 mod offscreen;
 mod repo;
 use eframe::egui::*;
@@ -43,10 +46,17 @@ fn paint_close(p: &Painter, center: Pos2, response: &Response, ink: Color32) {
     }
 }
 fn main() -> ExitCode {
+    if std::env::args_os().nth(1).as_deref() == Some("--mcp".as_ref()) {
+        mcp::serve();
+        return ExitCode::SUCCESS;
+    }
     let mut app = App::default();
     let mut args = std::env::args_os().skip(1);
+    let mut controlled = false;
     while let Some(a) = args.next() {
-        if a == "--log" {
+        if a == "--mcp-window" {
+            controlled = true;
+        } else if a == "--log" {
             return log::run();
         } else if a == "--screenshot" {
             app.shot = args.next().map(Into::into)
@@ -54,7 +64,8 @@ fn main() -> ExitCode {
             app.open(a.into())
         }
     }
-    if app.dir.is_none()
+    if !controlled
+        && app.dir.is_none()
         && app.status.is_empty()
         && git(std::path::Path::new("."), &["rev-parse", "--show-toplevel"]).is_ok()
     {
@@ -93,6 +104,9 @@ fn main() -> ExitCode {
         opts,
         Box::new(move |cc| {
             kde::apply(&cc.egui_ctx);
+            if controlled {
+                app.bridge = Some(mcp::Bridge::start(&cc.egui_ctx));
+            }
             Ok(Box::new(app))
         }),
     ) {
@@ -113,6 +127,8 @@ fn main() -> ExitCode {
 }
 #[derive(Default)]
 struct App {
+    bridge: Option<mcp::Bridge>,
+    help: help::Help,
     panes: layout::Panes,
     settings: bool,
     narrow_locations: bool,
@@ -370,7 +386,8 @@ impl App {
                         .color(colors.text),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    self.settings_button(ui)
+                    self.settings_button(ui);
+                    self.help_button(ui);
                 });
             });
             ui.add_space(6.);
@@ -583,6 +600,7 @@ impl App {
                         {
                             self.refresh_feedback()
                         }
+                        self.help_button(ui);
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                             let name = d.file_name().unwrap_or_default().to_string_lossy();
                             ui.add(
@@ -1074,6 +1092,10 @@ fn draw(ui: &mut Ui, s: &str) {
 }
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        if let Some(bridge) = self.bridge.take() {
+            bridge.poll(|tool, args| commands::dispatch(self, ui.ctx(), tool, args));
+            self.bridge = Some(bridge);
+        }
         self.draw(ui)
     }
 }
@@ -1117,11 +1139,17 @@ impl App {
                 }
             }
         }
-        let idle = self.confirm.is_none() && !self.cloning && self.worker.is_none();
+        let idle = self.help.page.is_empty()
+            && self.confirm.is_none()
+            && !self.cloning
+            && self.worker.is_none();
         if idle && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Comma)) {
             self.settings = !self.settings;
         }
-        let free = idle && !self.settings;
+        if idle && !self.settings && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F1)) {
+            self.help.open("User Guide");
+        }
+        let free = idle && !self.settings && self.help.page.is_empty();
         if free {
             if let Some(p) = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_owned()))
             {
@@ -1147,6 +1175,7 @@ impl App {
                 self.workspace(ui)
             }
         });
+        self.help.show(&ctx);
         if self.settings {
             self.settings_dialog(&ctx);
         }

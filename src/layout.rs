@@ -1,9 +1,9 @@
 use super::*;
 
 pub struct Pane {
-    key: &'static str,
+    pub(super) key: &'static str,
     initial: f32,
-    preferred: f32,
+    pub(super) preferred: f32,
     saved: f32,
 }
 
@@ -23,7 +23,7 @@ impl Pane {
         }
     }
 
-    fn save(&mut self) {
+    pub(super) fn save(&mut self) {
         if self.preferred != self.saved {
             self.saved = self.preferred;
             #[cfg(not(test))]
@@ -31,7 +31,7 @@ impl Pane {
         }
     }
 
-    fn reset(&mut self) {
+    pub(super) fn reset(&mut self) {
         self.preferred = self.initial;
         self.save();
     }

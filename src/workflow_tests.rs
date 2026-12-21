@@ -391,3 +391,88 @@ fn compact_toolbar_and_welcome_keep_settings_reachable() {
         }
     }
 }
+#[test]
+fn help_pages_on_welcome_and_workspace() {
+    let (_dir, workspace) = setup();
+    for mut app in [App::default(), workspace] {
+        let ctx = Context::default();
+        let size = vec2(1180., 740.);
+        for page in help::PAGES {
+            for label in ["Help", page, "Close"] {
+                render(&mut app, &ctx, size, vec![]);
+                let out = render(&mut app, &ctx, size, vec![]);
+                let pos = button_center(&out, label);
+                if label == "Close" {
+                    assert_eq!(app.help.page, page);
+                    if page == "About Branchlane" {
+                        assert!(out.shapes.iter().any(|s|matches!(&s.shape,Shape::Text(t) if t.galley.text().contains(env!("CARGO_PKG_VERSION")))));
+                    }
+                }
+                drag(&mut app, &ctx, pos, pos);
+            }
+            assert!(app.help.page.is_empty(), "{page}");
+        }
+    }
+}
+#[test]
+fn compact_git_menu_and_reference_context_menus() {
+    let (tmp, mut app) = setup();
+    let spell = tmp.path().join("spell");
+    fs::write(&spell, "snow").unwrap();
+    app.run(&["add", "-A"]);
+    app.run(&["commit", "-m", "First"]);
+    app.run(&["branch", "dragons"]);
+    fs::write(&spell, "frost").unwrap();
+    app.run(&["stash", "push"]);
+    for (menu, entry, expected) in [
+        ("Git", "Fetch", "fetch --all"),
+        ("Git", "Pull", "pull --ff-only"),
+        ("Git", "Push", "push"),
+        ("Git", "Stash", "stash push"),
+        ("dragons", "Switch branch", "switch -- dragons"),
+        (
+            "dragons",
+            "Merge into current branch",
+            "merge --no-edit refs/heads/dragons",
+        ),
+        ("stash", "Apply stash", "stash apply"),
+    ] {
+        let ctx = Context::default();
+        let size = if menu == "Git" {
+            vec2(810., 720.)
+        } else {
+            vec2(1180., 740.)
+        };
+        for (name, button) in [
+            (
+                menu,
+                if menu == "Git" {
+                    PointerButton::Primary
+                } else {
+                    PointerButton::Secondary
+                },
+            ),
+            (entry, PointerButton::Primary),
+        ] {
+            render(&mut app, &ctx, size, vec![]);
+            let pos = button_center(&render(&mut app, &ctx, size, vec![]), name);
+            for pressed in [true, false] {
+                render(
+                    &mut app,
+                    &ctx,
+                    size,
+                    vec![
+                        Event::PointerMoved(pos),
+                        Event::PointerButton {
+                            pos,
+                            button,
+                            pressed,
+                            modifiers: Modifiers::NONE,
+                        },
+                    ],
+                );
+            }
+        }
+        assert_eq!(app.confirm.take().unwrap().join(" "), expected);
+    }
+}

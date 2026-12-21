@@ -1,5 +1,5 @@
 pkgname=branchlane
-pkgver=0.2.1
+pkgver=0.3.0
 pkgrel=1
 pkgdesc='A Linux Git client for exploring history, staging hunks and resolving conflicts'
 url="https://github.com/SoloSaftis/Branchlane"

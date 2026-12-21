@@ -1,0 +1,37 @@
+Workspace|Open repository|Ctrl+O|Choose a folder inside a Git working tree, or drop the folder into Branchlane. Open… switches repositories.
+Workspace|Create repository|Ctrl+N|Pick a directory to initialize with Git. Stage files and make the first commit to start its history.
+Workspace|Clone repository||On the welcome screen enter a trusted Git address and choose an empty destination. Git uses your existing credentials.
+Workspace|Refresh|F5|Reread the current branch, references, changes and history after edits made outside Branchlane.
+Locations|Changes||Return to the working tree to see staged and unstaged changes. In a narrow window switch between Locations and History with the toolbar button.
+Locations|All commits||Clear the reference filter to see the combined graph. Lines join each commit to its parents.
+Locations|Create branch||Enter a new name and confirm. Git creates it from the current commit and switches to it.
+Locations|Filter history||Click a branch, tag, remote reference or stash to show its history. A single click leaves the checked-out branch alone.
+Locations|Switch branch||Double-click a local branch or right-click another branch and choose Switch branch. Commit or stash conflicting edits first.
+Locations|Merge into current branch||Right-click another local branch and confirm to bring its commits into the checked-out branch. Resolve conflicts before committing.
+History|Search|Ctrl+F|Filter loaded commits by message, author or ID. Clear the search to see all loaded results.
+History|Load more||Request older commits at the bottom of a full page of history.
+History|Show commit||Select a commit to see its message, author, file statistics and patch. Merge diffs compare against the first parent.
+History|Copy ID||Copy the selected commit’s full identifier to the clipboard.
+History|Cherry-pick||Apply the selected commit to the current branch as a new commit. Resolve any conflicts before continuing.
+History|Revert||Create a commit reversing the selected change. Existing history remains in place.
+Working tree|Preview file||Click a staged or unstaged file to inspect its patch. Added lines are marked + and removed lines −. A partially staged file can appear twice.
+Working tree|Stage||Add this file’s current changes to the next commit. Check the staged preview before committing.
+Working tree|Unstage||Remove a file from the next commit while keeping the edits in your working tree.
+Working tree|Stage hunk||Add only the indicated block of a modified text file. Mode changes and some file types require staging the file.
+Working tree|Unstage hunk||Remove just this block from the index. Its edits remain on disk.
+Working tree|Stage all||Review and confirm to include all changes and untracked files. During conflicts, stage resolved files individually.
+Working tree|Unstage all||Clear staged changes without discarding working files. During a merge, the pending merge is preserved.
+Working tree|Commit|Ctrl+Enter|Stage the desired changes and enter a message. Commit records the staged snapshot locally. Push separately to publish.
+Conflicts|Use ours||Replace the conflicted file with Git’s stage 2 version. Any manual edits to that file are lost. Review, then stage it.
+Conflicts|Use theirs||Use Git’s stage 3 version instead. To combine versions, edit the file externally and refresh. Stage each resolution, then commit the merge.
+Git|Stash||Save tracked uncommitted work locally and restore those files to the last commit. Untracked files stay in place.
+Git|Apply stash||Right-click the stash in Locations to apply its changes. Git keeps the stash entry. Resolve conflicts if necessary.
+Git|Fetch||Download remote updates without changing checked-out files. Narrow windows group Git actions under Git.
+Git|Pull||Fetch and fast-forward the current branch from its upstream. If the histories diverged, review them and choose how to merge.
+Git|Push||Publish local commits using the configured remote and upstream. Review the destination and confirm before sending.
+Settings|Settings|Ctrl+,|Follow KDE or pick a desktop scheme and UI size. Enter widths for Locations and History and heights for the message and file list. Drag dividers for live resizing.
+Settings|Reset layout||Restore all four panel sizes. Double-click a divider to restore only that panel.
+Help|User Guide|F1|Find an action by name or description. Press Esc to close this guide.
+Help|Keyboard Shortcuts||Show only actions with assigned shortcuts.
+Help|MCP Server||Copy local client configuration and review the supported automation tools.
+Help|About Branchlane||Check the running version and project address.
