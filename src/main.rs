@@ -9,6 +9,41 @@ const INK: Color32 = Color32::from_rgb(40, 30, 68);
 const GRAY: Color32 = Color32::from_rgb(95, 111, 130);
 const PAPER: Color32 = Color32::from_rgb(247, 245, 253);
 const MINT: Color32 = Color32::from_rgb(93, 229, 194);
+// Only the painted glyph moves. The pointer target stays fixed.
+fn paint_close(p: &Painter, center: Pos2, response: &Response, ink: Color32) {
+    let down = response.is_pointer_button_down_on();
+    let hover = response.hovered();
+    let well = Rect::from_center_size(center, vec2(20., 20.));
+    if down {
+        p.rect_filled(well, 4, Color32::from_black_alpha(52));
+        p.rect_filled(
+            well.translate(vec2(0., 1.)).shrink2(vec2(0., 1.)),
+            4,
+            Color32::from_black_alpha(20),
+        );
+        p.hline(
+            well.x_range().shrink(3.),
+            well.top() + 1.,
+            Stroke::new(1., Color32::from_black_alpha(100)),
+        );
+        p.hline(
+            well.x_range().shrink(3.),
+            well.bottom(),
+            Stroke::new(1., Color32::from_white_alpha(85)),
+        );
+    } else if hover {
+        p.rect_filled(well, 4, ink.gamma_multiply(0.10));
+    }
+    let center = center + vec2(0., if down { 1.5 } else { 0. });
+    let radius = if down { 3.5 } else { 4. };
+    for sign in [-1., 1.] {
+        let v = vec2(radius, radius * sign);
+        p.line_segment(
+            [center - v, center + v],
+            Stroke::new(if hover || down { 1.8 } else { 1.5 }, ink),
+        );
+    }
+}
 fn main() -> ExitCode {
     let mut app = App::default();
     let mut args = std::env::args_os().skip(1);
@@ -521,9 +556,23 @@ impl App {
                     input.request_focus()
                 }
                 ui.add_space(6.);
-                if !self.filter.is_empty() && ui.button(format!("×  {}", self.filter)).clicked() {
-                    self.filter.clear();
-                    self.refresh()
+                if !self.filter.is_empty() {
+                    let mark = IdSalt::new("clear-filter");
+                    let button =
+                        Button::new((Atom::custom(mark, vec2(22., 22.)), self.filter.as_str()))
+                            .fill(PAPER)
+                            .atom_ui(ui);
+                    if let Some(r) = button.rect(mark) {
+                        paint_close(ui.painter(), r.center(), &button.response, INK);
+                    }
+                    if button
+                        .response
+                        .on_hover_text("Clear history filter")
+                        .clicked()
+                    {
+                        self.filter.clear();
+                        self.refresh()
+                    }
                 }
                 let q = self.query.to_lowercase();
                 let mut id = None;

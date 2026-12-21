@@ -1,7 +1,7 @@
 ![Branchlane](docs/banner.svg)
 
 <p align="center">
-  <a href="https://github.com/SoloSaftis/Branchlane/releases/latest"><strong>Download v0.1.2</strong></a> ·
+  <a href="https://github.com/SoloSaftis/Branchlane/releases/latest"><strong>Download v0.1.3</strong></a> ·
   <a href="#install-on-linux">Linux installation</a> ·
   <a href="https://github.com/SoloSaftis/Branchlane/issues">Report a bug</a>
 </p>
@@ -27,15 +27,15 @@ Use trusted repositories and your existing Git credentials. The terminal history
 
 ## Install on Linux
 
-Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.1.2. Only CachyOS x86-64 was tested locally.
+Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.1.3. Only CachyOS x86-64 was tested locally.
 
 ### Arch Linux, CachyOS, EndeavourOS and Manjaro
 
-Install the x86-64 package from [Releases](https://github.com/SoloSaftis/Branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.1.2-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
+Install the x86-64 package from [Releases](https://github.com/SoloSaftis/Branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.1.3-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
 
 ```sh
 sudo pacman -S --needed base-devel git rust
-git clone --branch v0.1.2 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
+git clone --branch v0.1.3 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
 cd branchlane/arch
 makepkg -si
 ```
@@ -77,7 +77,7 @@ export RUSTFLAGS="-C target-feature=-crt-static"
 Use current stable Rust from [rustup](https://rustup.rs/). If rustup is already installed, run `rustup update stable`. Run these commands without sudo.
 
 ```sh
-git clone --branch v0.1.2 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
+git clone --branch v0.1.3 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
 cd branchlane
 cargo +stable test --locked --release &&
 cargo +stable install --locked --path . --root "$HOME/.local" &&
