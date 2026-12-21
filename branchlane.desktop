@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Branchlane
+Comment=Browse Git history and review changes
+Type=Application
+Exec=branchlane %f
+Icon=git
+Terminal=false
+Categories=Development;RevisionControl;

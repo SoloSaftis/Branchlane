@@ -1,0 +1,24 @@
+pkgname=branchlane
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='A Linux Git client for exploring history, staging hunks and resolving conflicts'
+url="https://github.com/SoloSaftis/$pkgname"
+arch=('x86_64')
+depends=('libgl' 'libxkbcommon' 'libx11' 'wayland' 'xdg-desktop-portal' 'git')
+makedepends=('cargo' 'git')
+options=('!lto' '!debug')
+
+build() {
+    cd "$startdir/.."
+    cargo build --release --locked --target-dir "$srcdir/build"
+}
+
+check() {
+    cd "$startdir/.."
+    cargo test --release --locked --target-dir "$srcdir/build"
+}
+
+package() {
+    install -Dm755 "$srcdir/build/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+    install -Dm644 "$startdir/../$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"
+}

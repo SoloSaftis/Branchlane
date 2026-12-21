@@ -1,0 +1,74 @@
+# Branchlane
+
+A Linux Git client for exploring history, staging hunks and resolving conflicts.
+
+![Branchlane running on Linux](docs/preview.png)
+
+Run `branchlane /path/to/repository` or launch it from the desktop. Click a branch to filter history, double-click to switch, or right-click for merge options. Select Changes to stage files or individual hunks. Press F5 after editing a conflict externally.
+
+Use trusted repositories and your existing Git credentials. The terminal history view is available with `branchlane --log PATH`.
+
+## Install on Linux
+
+Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.1.0. Only CachyOS x86-64 was tested locally.
+
+### Arch Linux, CachyOS, EndeavourOS and Manjaro
+
+Install the x86-64 package from [Releases](https://github.com/SoloSaftis/branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.1.0-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
+
+```sh
+sudo pacman -S --needed base-devel git rust
+git clone --branch v0.1.0 --depth 1 https://github.com/SoloSaftis/branchlane.git
+cd branchlane/arch
+makepkg -si
+```
+
+If you already use rustup, keep it and select stable instead of installing the conflicting rust package. Remove with `sudo pacman -R branchlane`.
+
+### Other distributions
+
+Install the prerequisites for your distribution, then follow the shared build steps below. On a minimal desktop, install a portal backend for your environment as well.
+
+**Ubuntu, Debian, Linux Mint and Pop!_OS**
+
+```sh
+sudo apt update
+sudo apt install build-essential pkg-config git curl libgl1 libx11-6 libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 xdg-desktop-portal
+```
+
+**Fedora and RHEL derivatives**
+
+```sh
+sudo dnf install gcc gcc-c++ make pkgconf-pkg-config git curl libglvnd-glx libX11 libxkbcommon libxkbcommon-x11 libwayland-client xdg-desktop-portal
+```
+
+**openSUSE Leap and Tumbleweed**
+
+```sh
+sudo zypper install gcc gcc-c++ make pkg-config git curl libGL1 libX11-6 libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 xdg-desktop-portal
+```
+
+**Alpine Linux**
+
+```sh
+doas apk add build-base pkgconf git curl mesa-gl libx11 libxkbcommon libxkbcommon-x11 wayland xdg-desktop-portal
+export RUSTFLAGS="-C target-feature=-crt-static"
+```
+
+### Build and install for your user
+
+Use current stable Rust from [rustup](https://rustup.rs/). If rustup is already installed, run `rustup update stable`. Run these commands without sudo.
+
+```sh
+git clone --branch v0.1.0 --depth 1 https://github.com/SoloSaftis/branchlane.git
+cd branchlane
+cargo +stable test --locked --release &&
+cargo +stable install --locked --path . --root "$HOME/.local" &&
+install -Dm644 branchlane.desktop "$HOME/.local/share/applications/branchlane.desktop"
+```
+
+Ensure `~/.local/bin` is in your desktop session's PATH. Sign out and back in after changing PATH. To uninstall, run `cargo uninstall --root "$HOME/.local" branchlane` and remove `~/.local/share/applications/branchlane.desktop`.
+
+## Testing
+
+Run `cargo test --release --locked` and `cargo clippy --release --locked --all-targets -- -D warnings`. Tests use temporary repositories for staging, merge conflicts, stash, large working trees and local remote operations. Live network authentication and other distributions remain unverified.
