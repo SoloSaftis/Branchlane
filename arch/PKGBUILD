@@ -1,8 +1,8 @@
 pkgname=branchlane
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='A Linux Git client for exploring history, staging hunks and resolving conflicts'
-url="https://github.com/SoloSaftis/$pkgname"
+url="https://github.com/SoloSaftis/Branchlane"
 arch=('x86_64')
 depends=('libgl' 'libxkbcommon' 'libx11' 'wayland' 'xdg-desktop-portal' 'git')
 makedepends=('cargo' 'git')
@@ -19,6 +19,8 @@ check() {
 }
 
 package() {
+    install -Dm644 "$startdir/../assets/icon.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$pkgname.svg"
+    install -Dm644 "$startdir/../assets/icon.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/$pkgname.png"
     install -Dm755 "$srcdir/build/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
     install -Dm644 "$startdir/../$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"
 }

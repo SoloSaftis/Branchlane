@@ -28,6 +28,11 @@ fn main() -> ExitCode {
         app.open(".".into())
     }
     let mut viewport = ViewportBuilder::default()
+        .with_app_id("branchlane")
+        .with_icon(
+            eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png"))
+                .expect("bundled icon"),
+        )
         .with_inner_size([1180., 740.])
         .with_min_inner_size([900., 560.]);
     if app.shot.is_some() {
@@ -55,6 +60,16 @@ fn main() -> ExitCode {
         opts,
         Box::new(move |cc| {
             cc.egui_ctx.set_visuals(Visuals::light());
+            cc.egui_ctx.global_style_mut(|s| {
+                s.animation_time = 0.08;
+                s.visuals.interact_cursor = Some(CursorIcon::PointingHand);
+                let w = &mut s.visuals.widgets;
+                w.hovered.weak_bg_fill = Color32::from_rgb(226, 216, 255);
+                w.active.weak_bg_fill = Color32::from_rgb(195, 175, 250);
+                w.active.expansion = 0.;
+                w.hovered.expansion = 1.;
+                w.active.bg_stroke = Stroke::new(1.5, BLUE);
+            });
             Ok(Box::new(app))
         }),
     ) {
@@ -228,7 +243,19 @@ impl App {
             }
             self.selected.clear()
         }
-        self.finish(r)
+        self.finish(r.map(|out| {
+            if out.trim().is_empty() {
+                format!("Git {} completed", a[0])
+            } else {
+                out
+            }
+        }))
+    }
+    fn refresh_feedback(&mut self) {
+        self.refresh();
+        if !self.status_failed {
+            self.status = format!("Refreshed · {} commits loaded", self.history.len());
+        }
     }
     fn ask(&mut self, a: &[&str]) {
         self.confirm = Some(a.iter().map(|s| s.to_string()).collect())
@@ -369,7 +396,7 @@ impl App {
                         }
                     }
                     if ui.button("Refresh").clicked() {
-                        self.refresh()
+                        self.refresh_feedback()
                     }
                 });
             });
@@ -387,6 +414,9 @@ impl App {
                 } else {
                     self.status.clone()
                 };
+                if self.worker.is_some() {
+                    ui.spinner();
+                }
                 ui.add(Label::new(&s).truncate()).on_hover_text(&s);
             });
         });
@@ -516,7 +546,20 @@ impl App {
                             .painter()
                             .with_clip_rect(r.expand2(vec2(0., ui.spacing().item_spacing.y)));
                         if self.selected == c.id || response.hovered() {
-                            p.rect_filled(r, 4, Color32::from_rgb(232, 223, 255));
+                            p.rect_filled(
+                                r,
+                                4,
+                                if response.is_pointer_button_down_on() {
+                                    Color32::from_rgb(198, 176, 253)
+                                } else if self.selected == c.id {
+                                    Color32::from_rgb(232, 223, 255)
+                                } else {
+                                    PAPER
+                                },
+                            );
+                            if self.selected == c.id {
+                                p.vline(r.left(), r.y_range(), Stroke::new(3., BLUE));
+                            }
                         }
                         let point = |i: usize, y| pos2(r.left() + 12. + 14. * i as f32, y);
                         let color =
@@ -669,7 +712,8 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.heading("Commit");
                         if ui.button("Copy ID").clicked() {
-                            ui.ctx().copy_text(self.selected.clone())
+                            ui.ctx().copy_text(self.selected.clone());
+                            self.status = "Commit ID copied".into()
                         }
                         if ui.button("Cherry-pick").clicked() {
                             self.ask(&["cherry-pick", &self.selected.clone()])
@@ -798,7 +842,7 @@ impl eframe::App for App {
                 self.open(p)
             }
             if ctx.input(|i| i.key_pressed(Key::F5)) {
-                self.refresh()
+                self.refresh_feedback()
             }
             for (k, init) in [(Key::O, false), (Key::N, true)] {
                 if ctx.input(|i| i.modifiers.command && i.key_pressed(k)) {

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260">
+<defs><linearGradient id="sky"><stop stop-color="#2a1c51"/><stop offset="1" stop-color="#0a101d"/></linearGradient></defs>
+<rect width="1200" height="260" fill="url(#sky)" rx="26"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" x="54" y="48" width="164" height="164">
+<title>Branchlane</title>
+<defs>
+<linearGradient id="base" x2="0.7" y2="1"><stop stop-color="#7751eb"/><stop offset="1" stop-color="#241255"/></linearGradient>
+<linearGradient id="ink" x2="0.3" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#c7bcff"/></linearGradient>
+</defs>
+<rect x="16" y="23" width="480" height="477" rx="121" fill="#241255"/>
+<rect x="16" y="12" width="480" height="477" rx="121" fill="url(#base)"/>
+<rect x="19" y="15" width="474" height="471" rx="118" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="5"/>
+
+<g fill="none" stroke-width="35" stroke-linecap="round">
+<path stroke="#160e47" opacity=".4" d="M172 145V384M172 358C172 259 346 324 346 191"/>
+<path stroke="#63f5cd" d="M168 345C168 237 342 302 342 178"/>
+<path stroke="url(#ink)" d="M168 130V370"/>
+</g>
+<g stroke-width="29" fill="#322169">
+<circle stroke="#fff" cx="168" cy="133" r="43"/>
+<circle stroke="#dbd2ff" cx="168" cy="376" r="43"/>
+<circle stroke="#63f5cd" cx="342" cy="161" r="43"/>
+</g></svg>
+
+<g font-family="DejaVu Sans,sans-serif">
+<text x="258" y="80" font-size="17" letter-spacing="4" fill="#bda6ff">LINUX   /   RUST</text>
+<text x="254" y="150" font-size="68" font-weight="bold" fill="#f7fbff">Branchlane</text>
+<text x="258" y="198" font-size="23" fill="#cad3e4">Follow the history. Stage the right lines.</text></g><path d="M870 0V60Q870 98 905 126T940 192V260" stroke="#ad8cff" stroke-width="6" fill="none"/><circle cx="905" cy="126" r="15" stroke="#ad8cff" stroke-width="6" fill="#141629"/><path d="M958 0V60Q958 98 993 126T1028 192V260" stroke="#68e6ce" stroke-width="6" fill="none"/><circle cx="993" cy="126" r="15" stroke="#68e6ce" stroke-width="6" fill="#141629"/><path d="M1046 0V60Q1046 98 1081 126T1116 192V260" stroke="#feac7c" stroke-width="6" fill="none"/><circle cx="1081" cy="126" r="15" stroke="#feac7c" stroke-width="6" fill="#141629"/></svg>
