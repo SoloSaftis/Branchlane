@@ -81,6 +81,7 @@ pub fn history(dir: &Path, n: usize, reference: &str) -> Vec<Commit> {
         dir,
         &[
             "log",
+            "--no-color",
             if reference.is_empty() {
                 "--all"
             } else {
@@ -173,7 +174,17 @@ pub fn diff(dir: &Path, c: &Change) -> Result {
         }
         return std::fs::read_to_string(path).map_err(|e| e.to_string());
     }
-    let mut a = vec!["diff", "--no-ext-diff", "--no-textconv", "--no-renames"];
+    // git apply strips one path component. Respecting diff.noprefix here
+    // could stage a different file with matching contents in the parent folder.
+    let mut a = vec![
+        "diff",
+        "--no-color",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+    ];
     if c.staged {
         a.push("--cached")
     }
@@ -220,6 +231,30 @@ mod tests {
         assert!(!cached.contains("+changed"));
         apply(d, &hunks(&cached)[0].1, true).unwrap();
         assert_eq!(diff(d, &changes(d).unwrap()[0]).unwrap(), raw);
+    }
+    #[test]
+    fn partial_staging_targets_nested_path_with_custom_diff_settings() {
+        let dir = fixture();
+        let d = dir.path();
+        std::fs::create_dir(d.join("towers")).unwrap();
+        for file in ["orb", "towers/orb"] {
+            std::fs::write(d.join(file), "silver\n").unwrap();
+        }
+        git(d, &["add", "-A"]).unwrap();
+        git(d, &["commit", "-m", "Twin orbs"]).unwrap();
+        git(d, &["config", "diff.noprefix", "true"]).unwrap();
+        std::fs::write(d.join("towers/orb"), "gold\n").unwrap();
+        let change = changes(d).unwrap().remove(0);
+        for color in ["never", "always"] {
+            git(d, &["config", "color.diff", color]).unwrap();
+            let raw = diff(d, &change).unwrap();
+            let blocks = hunks(&raw);
+            assert_eq!(blocks.len(), 1);
+            apply(d, &blocks[0].1, false).unwrap();
+            assert_eq!(git(d, &["show", ":orb"]).unwrap(), "silver\n");
+            assert_eq!(git(d, &["show", ":towers/orb"]).unwrap(), "gold\n");
+            git(d, &["reset", "--", "."]).unwrap();
+        }
     }
     #[test]
     fn conflict() {

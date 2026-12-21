@@ -62,7 +62,6 @@ fn main() -> ExitCode {
             cc.egui_ctx.set_visuals(Visuals::light());
             cc.egui_ctx.global_style_mut(|s| {
                 s.animation_time = 0.08;
-                s.visuals.interact_cursor = Some(CursorIcon::PointingHand);
                 let w = &mut s.visuals.widgets;
                 w.hovered.weak_bg_fill = Color32::from_rgb(226, 216, 255);
                 w.active.weak_bg_fill = Color32::from_rgb(195, 175, 250);
@@ -135,7 +134,7 @@ impl App {
     fn open(&mut self, path: PathBuf) {
         match git(&path, &["rev-parse", "--show-toplevel"]) {
             Ok(root) => {
-                self.dir = Some(root.trim_end_matches('\n').into());
+                self.dir = Some(root.strip_suffix('\n').unwrap_or(&root).into());
                 self.count = 300;
                 self.selected.clear();
                 self.query.clear();
@@ -146,6 +145,8 @@ impl App {
                 self.status.clear();
                 self.refresh();
                 if self.changes.is_empty()
+                    && !self.status_failed
+                    && !self.merging
                     && let Some(c) = self.history.first()
                 {
                     self.select(c.id.clone())
@@ -216,6 +217,7 @@ impl App {
             self.dir.as_ref().unwrap(),
             &[
                 "show",
+                "--no-color",
                 "--no-ext-diff",
                 "--no-textconv",
                 "--format=%s%n%an  <%ae>%n%ad%n%b",
@@ -615,9 +617,10 @@ impl App {
             .show(ui, |ui| {
                 if self.selected.is_empty() {
                     ui.heading("Working tree");
-                    let ready = !self.status_failed
-                        && (self.merging || self.changes.iter().any(|c| c.staged))
-                        && !self.changes.iter().any(|c| c.code == 'U');
+                    let conflicts = self.changes.iter().any(|c| c.code == 'U');
+                    let staged = self.changes.iter().any(|c| c.staged);
+                    let bulk_ready = !self.status_failed && !conflicts;
+                    let ready = bulk_ready && (self.merging || staged);
                     let shortcut = ui.is_enabled()
                         && ready
                         && !self.message.trim().is_empty()
@@ -634,13 +637,26 @@ impl App {
                                 self.run(&["commit", "-m", &self.message.clone()])
                             }
                         });
-                        if ui.button("Stage all").clicked() {
+                        let reason = if conflicts {
+                            "Resolve conflicts and stage each conflicted file individually."
+                        } else {
+                            "Refresh to read the working tree before changing the index."
+                        };
+                        if ui
+                            .add_enabled(bulk_ready, Button::new("Stage all"))
+                            .on_disabled_hover_text(reason)
+                            .clicked()
+                        {
                             self.ask(&["add", "-A"])
                         }
-                        if self.changes.iter().any(|c| c.staged)
-                            && ui.button("Unstage all").clicked()
+                        if staged
+                            && ui
+                                .add_enabled(bulk_ready, Button::new("Unstage all"))
+                                .on_disabled_hover_text(reason)
+                                .clicked()
                         {
-                            self.ask(&["reset", "--"])
+                            // A reset without a path also cancels an in-progress merge.
+                            self.ask(&["reset", "--", "."])
                         }
                     });
                     if self.status_failed {

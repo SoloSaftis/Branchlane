@@ -198,3 +198,94 @@ fn refresh_large_worktree_and_unicode_paths() {
     assert!(!app.status_failed && app.changes.is_empty());
     assert_eq!(app.history.len(), 1);
 }
+
+fn click_workspace_button(app: &mut App, label: &str) {
+    let ctx = Context::default();
+    let mut frame = |events| {
+        let mut out = ctx.run_ui(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1180., 740.))),
+                events,
+                ..Default::default()
+            },
+            |ui| app.workspace(ui),
+        );
+        out.textures_delta.clear();
+        out.shapes
+    };
+    frame(vec![]);
+    let pos = frame(vec![])
+        .into_iter()
+        .find_map(|s| match s.shape {
+            Shape::Text(t) if t.galley.text() == label => Some(t.visual_bounding_rect().center()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("missing {label}"));
+    for pressed in [true, false] {
+        frame(vec![
+            Event::PointerMoved(pos),
+            Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            },
+        ]);
+    }
+}
+
+#[test]
+fn bulk_actions_preserve_pending_merge() {
+    let (tmp, mut app) = setup();
+    let p = tmp.path();
+    fs::write(p.join("castle"), "keep").unwrap();
+    app.run(&["add", "-A"]);
+    app.run(&["commit", "-m", "Found the kingdom"]);
+    app.run(&["switch", "-c", "dragons"]);
+    fs::write(p.join("castle"), "dragon").unwrap();
+    fs::write(p.join("scroll"), "spell").unwrap();
+    app.run(&["add", "-A"]);
+    app.run(&["commit", "-m", "Summon a dragon"]);
+    app.run(&["switch", "--", "main"]);
+    fs::write(p.join("castle"), "wyvern").unwrap();
+    app.run(&["commit", "-am", "Summon a wyvern"]);
+    app.run(&["merge", "--no-edit", "dragons"]);
+    assert!(app.merging && app.changes.iter().any(|c| c.code == 'U'));
+    for label in ["Stage all", "Unstage all"] {
+        click_workspace_button(&mut app, label);
+        assert!(
+            app.confirm.is_none(),
+            "{label} must not clear unresolved conflicts"
+        );
+    }
+    fs::write(p.join("castle"), "dragon and wyvern").unwrap();
+    app.run(&["add", "--", "castle"]);
+    click_workspace_button(&mut app, "Unstage all");
+    let action = app.confirm.take().unwrap();
+    app.run(&action.iter().map(String::as_str).collect::<Vec<_>>());
+    assert!(app.merging);
+    assert!(app.changes.iter().all(|c| !c.staged));
+    app.run(&["add", "-A"]);
+    app.run(&["commit", "-m", "Unite the kingdom"]);
+    assert_eq!(
+        git(p, &["rev-list", "--parents", "-1", "HEAD"])
+            .unwrap()
+            .split_whitespace()
+            .count(),
+        3
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn opening_repository_preserves_trailing_newline() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = App::default();
+    for name in ["realm", "realm\n"] {
+        let dir = root.path().join(name);
+        fs::create_dir(&dir).unwrap();
+        git(&dir, &["init", "-b", "main"]).unwrap();
+        app.open(dir.clone());
+        assert_eq!(app.dir.as_ref(), Some(&dir.canonicalize().unwrap()));
+    }
+}

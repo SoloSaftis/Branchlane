@@ -1,7 +1,7 @@
 ![Branchlane](docs/banner.svg)
 
 <p align="center">
-  <a href="https://github.com/SoloSaftis/Branchlane/releases/latest"><strong>Download v0.1.1</strong></a> ·
+  <a href="https://github.com/SoloSaftis/Branchlane/releases/latest"><strong>Download v0.1.2</strong></a> ·
   <a href="#install-on-linux">Linux installation</a> ·
   <a href="https://github.com/SoloSaftis/Branchlane/issues">Report a bug</a>
 </p>
@@ -14,19 +14,28 @@ Select a commit to trace its history. The purple stripe marks your selection, an
 
 Run `branchlane /path/to/repository` or launch it from the desktop. Click a branch to filter history, double-click to switch, or right-click for merge options. Select Changes to stage files or individual hunks. Press F5 after editing a conflict externally.
 
+During a merge, resolve each conflicted file before staging it. Bulk staging and unstaging stay disabled while conflicts remain. After resolution, **Unstage all** keeps the merge in progress.
+
+<details>
+<summary>See a merge conflict in the fictional Moonfall project</summary>
+
+![Branchlane showing two versions of star.md](docs/conflict.png)
+
+</details>
+
 Use trusted repositories and your existing Git credentials. The terminal history view is available with `branchlane --log PATH`.
 
 ## Install on Linux
 
-Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.1.1. Only CachyOS x86-64 was tested locally.
+Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.1.2. Only CachyOS x86-64 was tested locally.
 
 ### Arch Linux, CachyOS, EndeavourOS and Manjaro
 
-Install the x86-64 package from [Releases](https://github.com/SoloSaftis/Branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.1.1-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
+Install the x86-64 package from [Releases](https://github.com/SoloSaftis/Branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.1.2-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
 
 ```sh
 sudo pacman -S --needed base-devel git rust
-git clone --branch v0.1.1 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
+git clone --branch v0.1.2 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
 cd branchlane/arch
 makepkg -si
 ```
@@ -68,7 +77,7 @@ export RUSTFLAGS="-C target-feature=-crt-static"
 Use current stable Rust from [rustup](https://rustup.rs/). If rustup is already installed, run `rustup update stable`. Run these commands without sudo.
 
 ```sh
-git clone --branch v0.1.1 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
+git clone --branch v0.1.2 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
 cd branchlane
 cargo +stable test --locked --release &&
 cargo +stable install --locked --path . --root "$HOME/.local" &&
