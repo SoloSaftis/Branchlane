@@ -77,6 +77,11 @@ cmd("Unstage",path=spell.name,confirm=True)
 cmd("Stage all",confirm=True)
 cmd("Commit",message="Snow",confirm=True)
 base=git("branch","--show-current")
+spell.write_text("snow\nstorm\nicicle\n")
+call("stage",path=spell.name,hunk=0,lines="1",confirm=True)
+assert git("show",":spells.txt")=="snow\nstorm"
+call("stage",path=spell.name,hunk=0,lines="1",unstage=True,confirm=True)
+assert not git("diff","--cached","--name-only")
 spell.write_text("storm\n")
 cmd("Stage hunk",path=spell.name,hunk=0,confirm=True)
 assert git("diff","--cached","--name-only")==spell.name
@@ -99,6 +104,9 @@ cmd("Stage all",confirm=True)
 cmd("Commit",message="Ice",confirm=True)
 cmd("Merge into current branch",branch="dragons",confirm=True,fail=True)
 assert call("get_state")["merging"]
+review=call("resolve_conflict",path=spell.name)
+assert review["blocks"][0]["ours"]=="ice\n"
+call("resolve_conflict",path=spell.name,original="stale",resolutions='["ice"]',confirm=True,fail=True)
 cmd("Use ours",path=spell.name,confirm=True)
 assert spell.read_text()=="ice\n"
 cmd("Use theirs",path=spell.name,confirm=True)
@@ -109,6 +117,8 @@ assert len(git("rev-list","--parents","-1","HEAD").split())==3
 cmd("Merge into current branch",branch="dragons",confirm=True)
 cmd("All commits")
 cmd("Load more")
+assert cmd("Search",query="author:Sol path:spells.txt content:storm")
+assert not cmd("Search",query="path:absent")
 assert cmd("Search",query="storm")[0]["id"]==storm
 cmd("Filter history",reference="refs/heads/dragons")
 assert "Storm" in cmd("Show commit",id=storm)["patch"]

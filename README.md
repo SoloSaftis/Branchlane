@@ -1,7 +1,7 @@
 ![Branchlane](docs/banner.svg)
 
 <p align="center">
-  <a href="https://github.com/SoloSaftis/Branchlane/releases/latest"><strong>Download v0.3.3</strong></a> ·
+  <a href="https://github.com/SoloSaftis/Branchlane/releases/latest"><strong>Download v0.4.0</strong></a> ·
   <a href="#install-on-linux">Linux installation</a> ·
   <a href="https://github.com/SoloSaftis/Branchlane/issues">Report a bug</a>
 </p>
@@ -23,14 +23,20 @@ Open **Settings** or press **Ctrl+,** to follow KDE, choose an installed color s
 
 Select a commit to trace its history. The status bar reports Git actions and shows ongoing network activity.
 
-Run `branchlane /path/to/repository` or launch it from the desktop. Click a branch to filter history, double-click to switch, or right-click for merge options. Select Changes to stage files or individual hunks. Press F5 after editing a conflict externally.
+Run `branchlane /path/to/repository` or launch it from the desktop. Click a branch to filter history, double-click to switch, or right-click for merge options. Select **Changes** and a modified text file. Click or drag across changed lines to switch **Stage hunk** to **Stage lines**. Ctrl toggles individual rows and Shift extends the range within the hunk. Select the staged file to reverse selected changes. For replacements, select both the deletion and the addition.
+
+Choose **Side by side** to compare old and new lines. Hover over clipped lines to read the full text. Drag **Context** to change the amount of surrounding code across the patch. Search the history with `author:Mira path:spells.toml content:frost`, or put phrases in quotes. Search covers the selected history beyond the loaded page. Content searches match added and removed lines.
+
+![Comparing the original and updated spells](docs/comparison.png)
+
+Choose **Resolve…** on a conflicted file. Review each block, take either side, combine both or edit the result. **Save and stage** becomes available once all blocks are resolved. Standard Git text markers and diff3 markers are supported for UTF-8 files up to 8 MiB. Use an external editor and F5 for other conflicts.
 
 During a merge, resolve each conflicted file before staging it. Bulk staging and unstaging stay disabled while conflicts remain. After resolution, **Unstage all** keeps the merge in progress.
 
 <details>
 <summary>See a merge conflict in the fictional Moonfall project</summary>
 
-![Branchlane showing two versions of star.md](docs/conflict.png)
+![Branchlane combining both sides of a conflict](docs/resolution.png)
 
 </details>
 
@@ -53,15 +59,15 @@ Open **Help → MCP Server → This window · HTTP** and select **Start server**
 
 ## Install on Linux
 
-Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.3.3. Only CachyOS x86-64 was tested locally.
+Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.4.0. Only CachyOS x86-64 was tested locally.
 
 ### Arch Linux, CachyOS, EndeavourOS and Manjaro
 
-Install the x86-64 package from [Releases](https://github.com/SoloSaftis/Branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.3.3-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
+Install the x86-64 package from [Releases](https://github.com/SoloSaftis/Branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.4.0-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
 
 ```sh
 sudo pacman -S --needed base-devel git rust
-git clone --branch v0.3.3 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
+git clone --branch v0.4.0 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
 cd branchlane/arch
 makepkg -si
 ```
@@ -103,7 +109,7 @@ export RUSTFLAGS="-C target-feature=-crt-static"
 Use current stable Rust from [rustup](https://rustup.rs/). If rustup is already installed, run `rustup update stable`. Run these commands without sudo.
 
 ```sh
-git clone --branch v0.3.3 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
+git clone --branch v0.4.0 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
 cd branchlane
 cargo +stable test --locked --release &&
 cargo +stable install --locked --path . --root "$HOME/.local" &&

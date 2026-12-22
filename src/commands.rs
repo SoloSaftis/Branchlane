@@ -12,7 +12,7 @@ pub fn tools() -> Vec<V> {
         tool(
             "app_command",
             "Run an exact list_commands action. Use path for repository or changed file, url for clone, branch for local branch, reference for filter, id for commit, query for Search, message for Commit, hunk for a zero-based block. Git writes and network actions require confirm=true.",
-            json!({"command":{"type":"string","enum":catalog()},"path":s,"url":s,"branch":s,"reference":s,"id":s,"query":s,"message":s,"hunk":n,"staged":b,"confirm":b}),
+            json!({"command":{"type":"string","enum":catalog()},"path":s,"url":s,"branch":s,"reference":s,"id":s,"query":s,"message":s,"hunk":n,"lines":s,"staged":b,"confirm":b}),
             &["command"],
         ),
         tool(
@@ -41,9 +41,15 @@ pub fn tools() -> Vec<V> {
         ),
         tool(
             "stage",
-            "Stage or unstage one changed file or one zero-based hunk. Requires confirm=true.",
-            json!({"path":s,"unstage":b,"hunk":n,"confirm":b}),
+            "Stage or unstage one changed file or one zero-based hunk. With hunk, optionally pass lines as comma-separated zero-based body rows excluding the @@ header. Requires confirm=true.",
+            json!({"path":s,"unstage":b,"hunk":n,"lines":s,"confirm":b}),
             &["path", "confirm"],
+        ),
+        tool(
+            "resolve_conflict",
+            "Inspect a conflicted text path. To save and stage, supply original verbatim, resolutions as a JSON-encoded list of replacement strings including newlines in block order, and confirm=true.",
+            json!({"path":s,"resolutions":s,"original":s,"confirm":b}),
+            &["path"],
         ),
         tool(
             "commit",
@@ -111,6 +117,13 @@ fn settings(e: &mut App, c: &Context, cmd: &str, a: &V) -> Reply {
     )
 }
 pub fn dispatch(e: &mut App, c: &Context, name: &str, a: &V) -> Reply {
+    if a.get("lines").is_some()
+        && (a.get("hunk").is_none()
+            || !(name == "stage"
+                || matches!(a["command"].as_str(), Some("Stage hunk" | "Unstage hunk"))))
+    {
+        return Err("Provide a hunk with selected lines".into());
+    }
     let cmd = match name {
         "app_command" => need(a, "command")?,
         "open_repository" => "Open repository",
@@ -132,10 +145,11 @@ pub fn dispatch(e: &mut App, c: &Context, name: &str, a: &V) -> Reply {
         e.help.page.clear();
         e.settings = false;
         e.confirm = None;
+        e.resolver = None;
         e.cloning = false;
         return Ok(state(e));
     }
-    if e.worker.is_some() || e.confirm.is_some() || e.cloning {
+    if e.resolver.is_some() || e.worker.is_some() || e.confirm.is_some() || e.cloning {
         return Err("Finish the pending operation first".into());
     }
     match cmd {
@@ -207,8 +221,7 @@ pub fn dispatch(e: &mut App, c: &Context, name: &str, a: &V) -> Reply {
         {
             e.select(item.id.clone());
         }
-        let q = e.query.to_lowercase();
-        return Ok(V::Array(e.history.iter().filter(|h|format!("{} {} {} {}",h.id,h.info,h.subject,h.refs).to_lowercase().contains(&q)).map(|h|json!({"id":h.id,"subject":h.subject,"info":h.info,"refs":h.refs,"lane":h.lane,"edges":h.edges})).collect()));
+        return Ok(V::Array(e.history.iter().map(|h|json!({"id":h.id,"subject":h.subject,"info":h.info,"refs":h.refs,"lane":h.lane,"edges":h.edges})).collect()));
     }
     if cmd == "Changes" {
         e.working(None);
@@ -238,6 +251,17 @@ pub fn dispatch(e: &mut App, c: &Context, name: &str, a: &V) -> Reply {
             .find(|f| f.file == file && f.staged == staged)
             .ok_or("Choose a changed path and the correct staged side")
     };
+    if cmd == "resolve_conflict" {
+        let f = changed()?;
+        if f.code != 'U' {
+            return Err("Choose a conflicted file".into());
+        }
+        let r = resolve::Resolver::open(&dir, file)?.api(&dir, a)?;
+        if r["staged"] == true {
+            e.refresh()
+        }
+        return Ok(r);
+    }
     if cmd == "Preview file" {
         let f = changed()?;
         e.working(Some(f.clone()));
@@ -266,7 +290,17 @@ pub fn dispatch(e: &mut App, c: &Context, name: &str, a: &V) -> Reply {
             }
             let parts = hunks(&patch);
             let (_, body) = parts.get(index(a, "hunk")?).ok_or("No such hunk")?;
-            apply(&dir, body, staged)?;
+            if let Some(lines) = a["lines"].as_str() {
+                let rows = lines
+                    .split(',')
+                    .map(|s| s.trim().parse::<usize>())
+                    .collect::<std::result::Result<_, _>>()
+                    .map_err(|_| "Expected row numbers")?;
+                let selected = partial::partial(&patch, index(a, "hunk")?, staged, &rows)?;
+                apply(&dir, &selected, staged)?;
+            } else {
+                apply(&dir, body, staged)?;
+            }
             e.refresh();
             return Ok(state(e));
         }

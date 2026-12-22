@@ -476,3 +476,49 @@ fn compact_git_menu_and_reference_context_menus() {
         assert_eq!(app.confirm.take().unwrap().join(" "), expected);
     }
 }
+
+#[test]
+fn combine_markers_and_reject_stale_file() {
+    let (tmp, _) = setup();
+    let d = tmp.path();
+    let file = d.join("quest.txt");
+    for (branch, text) in [("main", "Base"), ("dragon", "Fire"), ("main", "Snow")] {
+        if text == "Fire" {
+            git(d, &["switch", "-c", branch]).unwrap();
+        }
+        if text == "Snow" {
+            git(d, &["switch", branch]).unwrap();
+        }
+        fs::write(&file, format!("before\n{text}\nafter\n")).unwrap();
+        git(d, &["add", "."]).unwrap();
+        git(d, &["commit", "-m", text]).unwrap();
+    }
+    assert!(git(d, &["merge", "dragon"]).is_err());
+    let mut review = resolve::Resolver::open(d, "quest.txt").unwrap();
+    let original = fs::read_to_string(&file).unwrap();
+    let args = serde_json::json!({"original":original,"confirm":true,"resolutions":serde_json::json!(["Snow\nFire\n"]).to_string()});
+    fs::write(&file, "manual edit").unwrap();
+    assert!(review.api(d, &args).is_err());
+    assert_eq!(fs::read_to_string(&file).unwrap(), "manual edit");
+    fs::write(&file, &original).unwrap();
+    review.api(d, &args).unwrap();
+    assert_eq!(
+        git(d, &["show", ":quest.txt"]).unwrap(),
+        "before\nSnow\nFire\nafter\n"
+    );
+    assert!(git(d, &["ls-files", "-u"]).unwrap().is_empty());
+}
+
+#[test]
+fn history_search_beyond_page() {
+    let (tmp, _) = setup();
+    let d = tmp.path();
+    for text in ["Frost", "Twilight", "Dawn"] {
+        fs::write(d.join("ice.md"), text).unwrap();
+        git(d, &["add", "."]).unwrap();
+        git(d, &["commit", "-m", text]).unwrap();
+    }
+    let result = repo::search(d, 1, "", "author:Tester path:*.md content:Frost frost").unwrap();
+    assert_eq!(result[0].subject, "Frost");
+    assert!(repo::search(d, 1, "", "path:gone").unwrap().is_empty());
+}

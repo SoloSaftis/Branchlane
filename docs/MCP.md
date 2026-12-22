@@ -34,6 +34,10 @@ Start with `list_commands` for descriptions, `get_state` for the active session 
 
 All Git writes and network operations require `confirm: true`. That flag is supplied by the client. It does not trigger an extra desktop prompt. Review the target and destination in your client. Git can run configured hooks and filters. Use trusted repositories only. A failed merge can leave a conflict to resolve. Inspect `get_state` after an error.
 
+Use `history` with a query such as `author:Sol path:*.txt content:frost`. For partial staging pass `hunk` and a comma-separated `lines` string to `stage`. Count body rows from zero after the @@ header, including context rows. Select only + or - rows. For example, `"lines":"1,2"` selects the second and third body rows. Review a fresh diff before staging.
+
+Call `resolve_conflict` with a conflicted path to review the original and its blocks. To save and stage, send the same path and original, `confirm: true` and `resolutions` as a JSON-encoded array of replacement strings in order. Include the desired line endings.
+
 ## Testing
 
 Run `cargo test --locked`, `cargo build --release --locked` and `python3 tests/mcp.py target/release/branchlane` from the repository root. Append `--mcp-window` for a desktop test. Tests use temporary projects and configuration files.

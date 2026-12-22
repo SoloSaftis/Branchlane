@@ -6,7 +6,11 @@ mod local;
 mod log;
 mod mcp;
 mod offscreen;
+mod partial;
 mod repo;
+mod resolve;
+mod review;
+mod search;
 mod welcome;
 use eframe::egui::*;
 use repo::*;
@@ -148,6 +152,9 @@ struct App {
     file: Option<Change>,
     patch: String,
     query: String,
+    search: search::Pending,
+    review: review::Review,
+    resolver: Option<resolve::Resolver>,
     message: String,
     new_branch: String,
     url: String,
@@ -237,7 +244,11 @@ impl App {
         .lines()
         .map(String::from)
         .collect();
-        self.history = history(d, self.count, &self.filter);
+        self.search = Default::default();
+        self.history = repo::search(d, self.count, &self.filter, &self.query).unwrap_or_else(|e| {
+            self.status = e;
+            vec![]
+        });
         self.merging = git(d, &["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]).is_ok();
         self.status_failed = false;
         self.changes = changes(d).unwrap_or_else(|e| {
@@ -255,6 +266,7 @@ impl App {
         }
     }
     fn working(&mut self, c: Option<Change>) {
+        self.review.reset();
         self.selected.clear();
         self.patch = c
             .as_ref()
@@ -263,9 +275,13 @@ impl App {
         self.file = c;
     }
     fn select(&mut self, id: String) {
+        self.review.reset();
         self.selected = id;
         self.file = None;
-        self.patch = git(
+        self.patch = self.commit_patch(3)
+    }
+    fn commit_patch(&self, n: usize) -> String {
+        git(
             self.dir.as_ref().unwrap(),
             &[
                 "show",
@@ -276,6 +292,7 @@ impl App {
                 "--date=short",
                 "--diff-merges=first-parent",
                 "--stat",
+                &format!("-U{n}"),
                 "-p",
                 &self.selected,
             ],
@@ -649,6 +666,7 @@ impl App {
                         .clicked()
                     {
                         self.filter.clear();
+                        self.query.clear();
                         self.refresh();
                         if let Some(c) = self.history.first() {
                             self.select(c.id.clone())
@@ -731,11 +749,14 @@ impl App {
                 .show(ui, |ui| {
                     ui.heading("History");
                     ui.add_space(7.);
-                    let input = ui.add(
-                        TextEdit::singleline(&mut self.query)
-                            .desired_width(f32::INFINITY)
-                            .hint_text("Search commits, authors, hashes"),
-                    );
+                    let input = ui
+                        .add(
+                            TextEdit::singleline(&mut self.query)
+                                .desired_width(f32::INFINITY)
+                                .hint_text("Search · author: path: content:"),
+                        )
+                        .on_hover_text("Combine author:, path: and content: with quoted phrases");
+                    self.search_input(ui, input.changed());
                     if std::mem::take(&mut self.focus_search) {
                         input.request_focus()
                     }
@@ -761,17 +782,10 @@ impl App {
                     }
                     let q = self.query.to_lowercase();
                     let mut id = None;
-                    let filtered = (!q.is_empty()).then(|| {
-                        self.history
-                            .iter()
-                            .filter(|c| {
-                                format!("{} {} {} {}", c.id, c.subject, c.refs, c.info)
-                                    .to_lowercase()
-                                    .contains(&q)
-                            })
-                            .collect::<Vec<_>>()
-                    });
-                    let count = filtered.as_ref().map_or(self.history.len(), Vec::len);
+                    let count = self.history.len();
+                    if count == 0 && !self.query.is_empty() {
+                        ui.label("No matching commits");
+                    }
                     let more = usize::from(self.history.len() == self.count);
                     let mut load_more = false;
                     let mut list = ScrollArea::vertical().id_salt("history-list");
@@ -784,9 +798,7 @@ impl App {
                                 load_more = ui.button("Load more").clicked();
                                 continue;
                             }
-                            let c = filtered
-                                .as_ref()
-                                .map_or_else(|| &self.history[row], |commits| commits[row]);
+                            let c = &self.history[row];
                             let (r, response) = ui.allocate_exact_size(
                                 vec2(ui.available_width(), 62.),
                                 Sense::click(),
@@ -968,11 +980,17 @@ impl App {
                         self.file_list(ui);
                     }
                     if let Some(c) = self.file.clone().filter(|c| c.code == 'U') {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label("Resolve, then stage");
                             for mode in ["--ours", "--theirs"] {
                                 if ui.button(format!("Use {}", &mode[2..])).clicked() {
                                     self.ask(&["checkout", mode, "--", &c.file])
+                                }
+                            }
+                            if ui.button("Resolve…").clicked() {
+                                match resolve::Resolver::open(&d, &c.file) {
+                                    Ok(r) => self.resolver = Some(r),
+                                    Err(e) => self.status = e,
                                 }
                             }
                         });
@@ -1000,43 +1018,7 @@ impl App {
                 } else {
                     ui.separator();
                 }
-                let mut action = None;
-                ScrollArea::both()
-                    .id_salt((
-                        "patch",
-                        &self.selected,
-                        &self.file.as_ref().map(|c| &c.file),
-                    ))
-                    .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = 1.;
-                        let parts = if self.file.as_ref().is_some_and(|c| c.code == 'M') {
-                            hunks(&self.patch)
-                        } else {
-                            vec![]
-                        };
-                        if let Some(c) = self.file.as_ref().filter(|c| {
-                            c.code == 'M' && !parts.is_empty() && !self.patch.contains("old mode ")
-                        }) {
-                            for (h, body) in parts {
-                                if ui
-                                    .button(if c.staged {
-                                        "Unstage hunk"
-                                    } else {
-                                        "Stage hunk"
-                                    })
-                                    .clicked()
-                                {
-                                    action = Some((body, c.staged))
-                                }
-                                draw(ui, h)
-                            }
-                        } else {
-                            draw(ui, &self.patch)
-                        }
-                    });
-                if let Some((body, rev)) = action {
-                    self.finish(apply(&d, &body, rev))
-                }
+                self.review_panel(ui, &d);
             });
     }
 }
@@ -1125,7 +1107,8 @@ impl App {
                 }
             }
         }
-        let idle = self.help.page.is_empty()
+        let idle = self.resolver.is_none()
+            && self.help.page.is_empty()
             && self.confirm.is_none()
             && !self.cloning
             && self.worker.is_none();
@@ -1161,6 +1144,12 @@ impl App {
                 self.workspace(ui)
             }
         });
+        if let Some(r) = &mut self.resolver
+            && r.show(&ctx, self.dir.as_ref().unwrap())
+        {
+            self.resolver = None;
+            self.refresh();
+        }
         self.help.show(&ctx);
         if self.settings {
             self.settings_dialog(&ctx);

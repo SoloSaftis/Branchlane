@@ -8,9 +8,16 @@ pub fn git(dir: &Path, args: &[&str]) -> Result {
     execute(dir, args, None)
 }
 fn execute(dir: &Path, args: &[&str], patch: Option<&str>) -> Result {
-    let mut child = Command::new("git")
+    execute_paths(dir, args, patch, true)
+}
+fn execute_paths(dir: &Path, args: &[&str], patch: Option<&str>, literal: bool) -> Result {
+    let mut cmd = Command::new("git");
+    if literal {
+        cmd.arg("--literal-pathspecs");
+    }
+    let mut child = cmd
         .current_dir(dir)
-        .args(["--literal-pathspecs", "-c", "color.ui=false"])
+        .args(["-c", "color.ui=false"])
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_EDITOR", "true")
@@ -75,60 +82,149 @@ pub struct Commit {
     pub lane: usize,
     pub edges: Vec<(usize, usize)>,
 }
+#[cfg(test)]
 pub fn history(dir: &Path, n: usize, reference: &str) -> Vec<Commit> {
+    search(dir, n, reference, "").unwrap_or_default()
+}
+pub fn search(
+    dir: &Path,
+    n: usize,
+    reference: &str,
+    query: &str,
+) -> std::result::Result<Vec<Commit>, String> {
     let mut lanes: Vec<String> = vec![];
-    git(
-        dir,
-        &[
-            "log",
-            "--no-color",
-            if reference.is_empty() {
-                "--all"
-            } else {
-                reference
-            },
-            "--date-order",
-            &format!("-{n}"),
-            "--format=%H%x1f%P%x1f%s%x1f%an  ·  %ar%x1f%D",
-        ],
-    )
-    .unwrap_or_default()
-    .lines()
-    .filter_map(|line| {
-        let mut parts = line.splitn(5, '\x1f');
-        let id = parts.next()?.to_string();
-        let parents = parts.next()?;
-        let incoming = lanes.len();
-        let lane = lanes.iter().position(|i| i == &id).unwrap_or_else(|| {
-            lanes.push(id.clone());
-            lanes.len() - 1
-        });
-        let before = lanes.clone();
-        lanes.remove(lane);
-        for p in parents.split_whitespace().rev() {
-            if !lanes.iter().any(|v| v == p) {
-                lanes.insert(lane, p.into())
-            }
+    let mut author = String::new();
+    let mut path = String::new();
+    let mut content = String::new();
+    let mut terms = Vec::new();
+    let mut quoted = false;
+    let mut token = String::new();
+    for ch in query.chars().chain([' ']) {
+        if ch == '"' {
+            quoted = !quoted;
+            continue;
         }
-        let mut edges = vec![];
-        for (i, v) in before.iter().enumerate() {
-            for (j, w) in lanes.iter().enumerate() {
-                if v == w || (i == lane && parents.split_whitespace().any(|p| p == w)) {
-                    edges.push((i, j))
+        if quoted || !ch.is_whitespace() {
+            token.push(ch);
+            continue;
+        }
+        if token.is_empty() {
+            continue;
+        }
+        if let Some(v) = token.strip_prefix("author:") {
+            author = v.into()
+        } else if let Some(v) = token.strip_prefix("path:") {
+            path = v.into()
+        } else if let Some(v) = token.strip_prefix("content:") {
+            content = v.into()
+        } else {
+            terms.push(token.to_lowercase())
+        }
+        token.clear();
+    }
+    if quoted {
+        return Err("Close the quoted search term".into());
+    }
+    let limit = format!("-{n}");
+    let mut args = vec![
+        "log",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--date-order",
+        "--format=%H%x1f%P%x1f%s%x1f%an  ·  %ar%x1f%D%x1f%ae%x1f%b",
+        "-z",
+        "-i",
+        "-F",
+    ];
+    let author_arg = format!("--author={author}");
+    if !author.is_empty() {
+        args.push(&author_arg)
+    }
+    let pick = format!("-G{}", regex::escape(&content));
+    if !content.is_empty() {
+        args.push(&pick)
+    }
+    if terms.is_empty() {
+        args.push(&limit)
+    }
+    args.push(if reference.is_empty() {
+        "--all"
+    } else {
+        reference
+    });
+    let mut raw = if path.is_empty() {
+        git(dir, &args)?
+    } else {
+        args.push("--");
+        args.push(&path);
+        execute_paths(dir, &args, None, false)?
+    };
+    if raw.ends_with('\n') {
+        raw.pop();
+    }
+    Ok(raw
+        .split_terminator('\0')
+        .filter_map(|row| {
+            let row = row.trim_start_matches('\n');
+            if !terms.is_empty() {
+                let lower = row
+                    .split('\x1f')
+                    .enumerate()
+                    .filter(|(i, _)| *i != 1)
+                    .map(|(_, part)| part.to_lowercase())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if !terms.iter().all(|t| lower.contains(t)) {
+                    return None;
                 }
             }
-        }
-        Some(Commit {
-            id,
-            subject: parts.next()?.into(),
-            info: parts.next()?.into(),
-            refs: parts.next()?.into(),
-            incoming,
-            lane,
-            edges,
+            Some(
+                row.splitn(6, '\x1f')
+                    .take(5)
+                    .collect::<Vec<_>>()
+                    .join("\x1f"),
+            )
         })
-    })
-    .collect()
+        .take(n)
+        .filter_map(|line| {
+            let mut parts = line.splitn(5, '\x1f');
+            let id = parts.next()?.to_string();
+            if !matches!(id.len(), 40 | 64) || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return None;
+            }
+            let parents = parts.next()?;
+            let incoming = lanes.len();
+            let lane = lanes.iter().position(|i| i == &id).unwrap_or_else(|| {
+                lanes.push(id.clone());
+                lanes.len() - 1
+            });
+            let before = lanes.clone();
+            lanes.remove(lane);
+            for p in parents.split_whitespace().rev() {
+                if !lanes.iter().any(|v| v == p) {
+                    lanes.insert(lane, p.into())
+                }
+            }
+            let mut edges = vec![];
+            for (i, v) in before.iter().enumerate() {
+                for (j, w) in lanes.iter().enumerate() {
+                    if v == w || (i == lane && parents.split_whitespace().any(|p| p == w)) {
+                        edges.push((i, j))
+                    }
+                }
+            }
+            Some(Commit {
+                id,
+                subject: parts.next()?.into(),
+                info: parts.next()?.into(),
+                refs: parts.next()?.into(),
+                incoming,
+                lane,
+                edges,
+            })
+        })
+        .collect())
 }
 #[derive(Clone, PartialEq)]
 pub struct Change {
@@ -164,6 +260,9 @@ pub fn changes(dir: &Path) -> std::result::Result<Vec<Change>, String> {
     Ok(list)
 }
 pub fn diff(dir: &Path, c: &Change) -> Result {
+    diff_context(dir, c, 3)
+}
+pub fn diff_context(dir: &Path, c: &Change, context: usize) -> Result {
     if c.code == '?' {
         let path = dir.join(&c.file);
         if !path
@@ -188,7 +287,8 @@ pub fn diff(dir: &Path, c: &Change) -> Result {
     if c.staged {
         a.push("--cached")
     }
-    a.extend(["--", &c.file]);
+    let flag = format!("-U{context}");
+    a.extend([&flag, "--", &c.file]);
     git(dir, &a)
 }
 

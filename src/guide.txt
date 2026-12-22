@@ -8,22 +8,22 @@ Locations|Create branch||Enter a new name and confirm. Git creates it from the c
 Locations|Filter history||Click a branch, tag, remote reference or stash to show its history. A single click leaves the checked-out branch alone.
 Locations|Switch branch||Double-click a local branch or right-click another branch and choose Switch branch. Commit or stash conflicting edits first.
 Locations|Merge into current branch||Right-click another local branch and confirm to bring its commits into the checked-out branch. Resolve conflicts before committing.
-History|Search|Ctrl+F|Filter loaded commits by message, author or ID. Clear the search to see all loaded results.
+History|Search|Ctrl+F|Search all history in the selected reference. Combine text or a commit ID with author:Mira path:src/*.rs content:frost. Quote phrases. Content matches changed lines.
 History|Load more||Request older commits at the bottom of a full page of history.
 History|Show commit||Select a commit to see its message, author, file statistics and patch. Merge diffs compare against the first parent.
 History|Copy ID||Copy the selected commit’s full identifier to the clipboard.
 History|Cherry-pick||Apply the selected commit to the current branch as a new commit. Resolve any conflicts before continuing.
 History|Revert||Create a commit reversing the selected change. Existing history remains in place.
-Working tree|Preview file||Click a staged or unstaged file to inspect its patch. Added lines are marked + and removed lines −. A partially staged file can appear twice.
+Working tree|Preview file||Click a staged or unstaged file to inspect its patch. Added lines are marked + and removed lines −. A partially staged file can appear twice. Side by side aligns edits, hover shows clipped text and dragging Context changes the surrounding lines.
 Working tree|Stage||Add this file’s current changes to the next commit. Check the staged preview before committing.
 Working tree|Unstage||Remove a file from the next commit while keeping the edits in your working tree.
-Working tree|Stage hunk||Add only the indicated block of a modified text file. Mode changes and some file types require staging the file.
-Working tree|Unstage hunk||Remove just this block from the index. Its edits remain on disk.
+Working tree|Stage hunk||Click or drag over changed lines to stage just those lines. Ctrl toggles individual rows and Shift extends within a hunk. Select both sides of a replacement. Clear the selection to stage the block. Mode changes and some file types require staging the file.
+Working tree|Unstage hunk||Select changed lines to unstage only those lines, or remove this block from the index. Its edits remain on disk.
 Working tree|Stage all||Review and confirm to include all changes and untracked files. During conflicts, stage resolved files individually.
 Working tree|Unstage all||Clear staged changes without discarding working files. During a merge, the pending merge is preserved.
 Working tree|Commit|Ctrl+Enter|Stage the desired changes and enter a message. Commit records the staged snapshot locally. Push separately to publish.
 Conflicts|Use ours||Replace the conflicted file with Git’s stage 2 version. Any manual edits to that file are lost. Review, then stage it.
-Conflicts|Use theirs||Use Git’s stage 3 version instead. To combine versions, edit the file externally and refresh. Stage each resolution, then commit the merge.
+Conflicts|Use theirs||Use Git’s stage 3 version instead. To combine versions choose Resolve… and step through each block. Choose current, incoming, both or edit the middle column. Save and stage after resolving every block. Stage each resolution, then commit the merge.
 Git|Stash||Save tracked uncommitted work locally and restore those files to the last commit. Untracked files stay in place.
 Git|Apply stash||Right-click the stash in Locations to apply its changes. Git keeps the stash entry. Resolve conflicts if necessary.
 Git|Fetch||Download remote updates without changing checked-out files. Narrow windows group Git actions under Git.
