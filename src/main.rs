@@ -6,6 +6,7 @@ mod log;
 mod mcp;
 mod offscreen;
 mod repo;
+mod welcome;
 use eframe::egui::*;
 use repo::*;
 use std::{path::PathBuf, process::ExitCode, sync::mpsc};
@@ -338,49 +339,7 @@ impl App {
         p.rect_filled(r, 12, colors.view);
         if wide {
             let left = Rect::from_min_size(r.min, vec2(345., 432.));
-            let banner = colors.header.lerp_to_gamma(colors.accent, 0.09);
-            p.rect_filled(
-                left,
-                CornerRadius {
-                    nw: 12,
-                    sw: 12,
-                    ne: 0,
-                    se: 0,
-                },
-                banner,
-            );
-            let at = |x, y| left.min + vec2(x, y);
-            let label = |x, y, s: &str, n, c| {
-                p.text(at(x, y), Align2::LEFT_TOP, s, FontId::proportional(n), c);
-            };
-            label(36., 41., "Branchlane", 36., colors.text);
-            label(38., 94., "A workspace for Git", 17., colors.muted);
-            for (k, col) in [
-                (0, colors.accent),
-                (1, colors.positive),
-                (2, colors.negative),
-            ] {
-                let y = 315.;
-                let dy = [0., -79., 66.][k];
-                let x = [0., 36., 112.][k];
-                let end = [345., 277., 320.][k];
-                let pts = (0..=100)
-                    .map(|i| {
-                        let t = i as f32 / 100.;
-                        let f = (t.min(1. - t) * 4.).min(1.);
-                        at(x + t * (end - x), y + dy * f * f * (3. - 2. * f))
-                    })
-                    .collect();
-                p.add(Shape::line(pts, Stroke::new(4., col)));
-                for t in [0.32, 0.64] {
-                    let c = at(x + t * (end - x), y + dy);
-                    p.circle_filled(c, 9., banner);
-                    p.circle_stroke(c, 8., Stroke::new(4., col));
-                }
-            }
-            for x in [36., 277.] {
-                p.circle_filled(at(x, 315.), 8., colors.accent);
-            }
+            welcome::graph(p, left, colors);
         }
         let margin = if wide { vec2(42., 38.) } else { vec2(20., 18.) };
         let content = Rect::from_min_max(
