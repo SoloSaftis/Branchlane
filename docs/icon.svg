@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<title>Branchlane</title>
+<defs>
+<linearGradient id="base" x2="0.7" y2="1"><stop stop-color="#7751eb"/><stop offset="1" stop-color="#241255"/></linearGradient>
+<linearGradient id="ink" x2="0.3" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#c7bcff"/></linearGradient>
+</defs>
+<rect x="16" y="23" width="480" height="477" rx="121" fill="#241255"/>
+<rect x="16" y="12" width="480" height="477" rx="121" fill="url(#base)"/>
+<rect x="19" y="15" width="474" height="471" rx="118" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="5"/>
+
+<g fill="none" stroke-width="35" stroke-linecap="round">
+<path stroke="#160e47" opacity=".4" d="M172 145V384M172 358C172 259 346 324 346 191"/>
+<path stroke="#63f5cd" d="M168 345C168 237 342 302 342 178"/>
+<path stroke="url(#ink)" d="M168 130V370"/>
+</g>
+<g stroke-width="29" fill="#322169">
+<circle stroke="#fff" cx="168" cy="133" r="43"/>
+<circle stroke="#dbd2ff" cx="168" cy="376" r="43"/>
+<circle stroke="#63f5cd" cx="342" cy="161" r="43"/>
+</g></svg>

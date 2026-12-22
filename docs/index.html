@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Branchlane: a Linux Git client for history, hunks and conflicts</title>
+<meta name="description" content="Branchlane is a Linux Git client for exploring history, staging hunks or single lines and resolving merge conflicts block by block.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#"><img src="icon.svg" alt="" width="28" height="28">Branchlane</a>
+  <nav aria-label="On this page">
+    <a href="#what">What it does</a>
+    <a href="#control">Automation</a>
+    <a href="#start">Get it</a>
+    <a href="https://github.com/SoloSaftis/Branchlane">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="kicker">Version 0.5.0 · Linux · source-available</p>
+    <h1>A Git client for exploring history,<br>staging hunks and resolving conflicts.</h1>
+    <p class="lead">Branchlane is a desktop Git client for Linux. Trace a commit's history, stage a whole hunk or just the lines you pick, compare side by side, and work through a merge conflict one block at a time.</p>
+    <p class="actions">
+      <a class="button main" href="https://github.com/SoloSaftis/Branchlane/releases/latest">Download for Linux</a>
+      <a class="button" href="https://github.com/SoloSaftis/Branchlane">See the source</a>
+    </p>
+    <figure class="shot">
+      <img src="preview.png" width="1180" height="740" alt="Branchlane showing the history of a sample repository with branches on the left and a commit's changes on the right.">
+      <figcaption>Branchlane running on Linux.</figcaption>
+    </figure>
+  </section>
+
+  <section id="what" class="band">
+    <h2>What it does</h2>
+    <div class="grid">
+      <article>
+        <h3>History you can search</h3>
+        <p>Click a branch to filter history, double-click to switch to it. Search with <code>author:</code>, <code>path:</code> and <code>content:</code>, or phrases in quotes. Search covers the history beyond the loaded page.</p>
+      </article>
+      <article>
+        <h3>Stage hunks or single lines</h3>
+        <p>Click or drag across changed lines to stage just those. Ctrl picks single rows, Shift extends the range. Select the staged file to take selected changes back out.</p>
+      </article>
+      <article>
+        <h3>Side by side</h3>
+        <p>Compare old and new lines next to each other, hover over clipped lines to read them in full, and drag Context to show more or less of the code around each change.</p>
+      </article>
+      <article>
+        <h3>Conflicts, block by block</h3>
+        <p>Choose Resolve… on a conflicted file, then take either side, combine both or edit the result. Standard Git and diff3 markers are supported for UTF-8 files up to 8 MiB.</p>
+      </article>
+      <article>
+        <h3>Fits your desktop</h3>
+        <p>Follow your KDE Plasma colours, pick an installed colour scheme, or set the UI size from 85% to 140%. Drag the dividers to lay it out your way; double-click one to reset it.</p>
+      </article>
+      <article>
+        <h3>Help built in</h3>
+        <p>Press F1 to search the built-in guide, with a filter for keyboard shortcuts. For the terminal there is a history view with <code>branchlane --log PATH</code>.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="control" class="split">
+    <div>
+      <h2>Automation, on your terms</h2>
+      <p>Branchlane has a local MCP server, so an AI tool or script on your computer can open a repository, read history and diffs, and work the client while you watch.</p>
+    </div>
+    <ul class="checks">
+      <li>The HTTP listener is off until you choose Start server, and it listens only on your own computer at <code>127.0.0.1</code>.</li>
+      <li>Each start makes a new private session token; stopping the server or quitting the app makes it invalid. Requests from browser pages are refused.</li>
+      <li>You can also launch a separate session over standard input and output, with no network port at all, in the background or in its own window.</li>
+      <li>It uses your own Git credentials and runs as your user, so use it with trusted repositories and a client with approval controls. <a href="https://github.com/SoloSaftis/Branchlane/blob/main/docs/MCP.md">Setup and tools</a>.</li>
+    </ul>
+  </section>
+
+  <section id="start" class="band">
+    <h2>Get it</h2>
+    <ol class="steps">
+      <li><b>Download</b> <code>branchlane-0.5.0-1-x86_64.pkg.tar.zst</code> and <code>SHA256SUMS</code> from the <a href="https://github.com/SoloSaftis/Branchlane/releases/latest">latest release</a> into the same folder, and check them with <code>sha256sum -c SHA256SUMS</code>.</li>
+      <li><b>Install it</b> on Arch Linux, CachyOS, EndeavourOS or Manjaro with <code>sudo pacman -U ./branchlane-0.5.0-1-x86_64.pkg.tar.zst</code>.</li>
+      <li><b>Open a repository.</b> Start Branchlane from your desktop, or run <code>branchlane /path/to/repository</code>.</li>
+    </ol>
+    <p class="muted">Needs a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. On Ubuntu, Debian, Fedora, openSUSE, Alpine and others you build it from source with stable Rust: see the <a href="https://github.com/SoloSaftis/Branchlane#install-on-linux">install steps</a>. The package is unsigned. Only CachyOS x86-64 was tested; other distributions and live network sign-in are not verified yet.</p>
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>Licence</h2>
+      <p>Branchlane is source-available under the Functional Source License (FSL-1.1-ALv2). You may use, change and share it for anything except a competing commercial product or service. Each version becomes Apache 2.0 two years after its release.</p>
+    </div>
+    <p class="actions end"><a class="button" href="https://github.com/SoloSaftis/Branchlane/blob/main/LICENSE.md">Read the licence</a></p>
+  </section>
+</main>
+
+<footer>
+  <p>Branchlane by SoloSaftis · <a href="https://github.com/SoloSaftis/Branchlane">GitHub</a> · <a href="https://github.com/SoloSaftis/Branchlane/issues">Report a problem</a></p>
+  <p class="muted">Git and KDE Plasma are names of their makers; Branchlane is not made by them.</p>
+</footer>
+</body>
+</html>
