@@ -100,7 +100,7 @@ fn call(params: &V, dispatch: &mut impl FnMut(&str, &V) -> Reply) -> Reply {
     }
     dispatch(name, args)
 }
-fn rpc(request: V, dispatch: &mut impl FnMut(&str, &V) -> Reply) -> Option<V> {
+pub(crate) fn rpc(request: V, dispatch: &mut impl FnMut(&str, &V) -> Reply) -> Option<V> {
     let id = &request["id"];
     let error = |code: i32, message: &str| {
         Some(json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}}))
@@ -121,7 +121,7 @@ fn rpc(request: V, dispatch: &mut impl FnMut(&str, &V) -> Reply) -> Option<V> {
                     )
                 })
                 .unwrap_or("2025-11-25");
-            json!({"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":env!("CARGO_PKG_NAME"),"version":env!("CARGO_PKG_VERSION")},"instructions":"Use list_commands and get_state first. This session owns its own workspace. Use trusted files and repositories. Review mutating actions and save edits before disconnecting."})
+            json!({"protocolVersion":version,"capabilities":{"tools":{}},"serverInfo":{"name":env!("CARGO_PKG_NAME"),"version":env!("CARGO_PKG_VERSION")},"instructions":"Use list_commands and get_state first. HTTP controls the current window. Stdio owns a separate workspace. Use trusted files and repositories. Review mutating actions and save edits before disconnecting."})
         }
         "ping" => json!({}),
         "tools/list" => json!({"tools":tools()}),

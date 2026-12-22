@@ -1,6 +1,18 @@
 # Local MCP server
 
-Launch the installed executable from an MCP client using this configuration. **Help → MCP Server** copies the exact executable path.
+## Control this window
+
+1. Open **Help → MCP Server** or **Settings → MCP Server**. Choose **This window · HTTP**.
+2. The listener is off by default. Choose a free port and click **Start server**. The default address is `http://127.0.0.1:8742/mcp`.
+3. **Copy MCP configuration** copies JSON with a `mcpServers` entry for `branchlane`, the displayed URL, HTTP transport and an Authorization bearer header. Paste it into a trusted desktop client supporting this format. For other formats transfer the URL and header to the corresponding settings. **Copy URL** alone omits the secret.
+4. Close the panel. The **MCP on** button takes you back to recent client initialization and tool calls. This stateless Streamable HTTP endpoint accepts JSON POSTs from local desktop clients. It rejects browser Origin headers. Activity is a recent history, not a persistent connection list.
+5. Click **Stop server** or quit the app to invalidate the token. Copy a new configuration on each start. Anyone with the token on this computer can use the tools directly on the current workspace. Keep the config out of source control, screenshots and shared clipboard histories.
+
+![MCP settings and example activity](mcp.png)
+
+## Launch a separate session
+
+Choose **Background · stdio** or **New window · stdio** to copy a launch configuration using the installed executable path.
 
 ```json
 {"mcpServers":{"branchlane":{"command":"branchlane","args":["--mcp"]}}}

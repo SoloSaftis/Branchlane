@@ -149,12 +149,15 @@ impl App {
         {
             self.settings = true;
         }
+        if self.help.local.running() && ui.button("MCP on").clicked() {
+            self.help.open("MCP Server");
+        }
     }
 
     pub fn settings_dialog(&mut self, ctx: &Context) {
         let dialog = Modal::new(Id::unique("settings")).show(ctx, |ui| {
             ui.set_width(420_f32.min((ctx.content_rect().width() - 48.).max(220.)));
-            ui.heading("Settings");
+            ui.horizontal(|ui|{ui.heading("Settings");if ui.button("MCP Server").clicked(){self.help.open("MCP Server");ui.close();}});
             ui.add_space(6.);
             kde::preferences(ui);
             ui.add_space(8.);

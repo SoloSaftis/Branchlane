@@ -2,6 +2,7 @@ mod commands;
 mod help;
 mod kde;
 mod layout;
+mod local;
 mod log;
 mod mcp;
 mod offscreen;
@@ -1074,6 +1075,9 @@ fn draw(ui: &mut Ui, s: &str) {
 }
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        if let Some(job) = self.help.local.poll(ui.ctx()) {
+            job.run(|tool, args| commands::dispatch(self, ui.ctx(), tool, args));
+        }
         if let Some(bridge) = self.bridge.take() {
             bridge.poll(|tool, args| commands::dispatch(self, ui.ctx(), tool, args));
             self.bridge = Some(bridge);

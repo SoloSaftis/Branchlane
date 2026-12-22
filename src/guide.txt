@@ -33,5 +33,5 @@ Settings|Settings|Ctrl+,|Follow KDE or pick a desktop scheme and UI size. Enter 
 Settings|Reset layout||Restore all four panel sizes. Double-click a divider to restore only that panel.
 Help|User Guide|F1|Find an action by name or description. Press Esc to close this guide.
 Help|Keyboard Shortcuts||Show only actions with assigned shortcuts.
-Help|MCP Server||Copy local client configuration and review the supported automation tools.
+Help|MCP Server||Start or stop local HTTP access to this window, copy the URL or authenticated client configuration, and review recent calls. Choose stdio for a separate session.
 Help|About Branchlane||Check the running version and project address.

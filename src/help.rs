@@ -6,6 +6,7 @@ pub const PAGES: [&str; 4] = ["User Guide", "Keyboard Shortcuts", "MCP Server", 
 pub struct Help {
     pub page: String,
     query: String,
+    pub local: crate::local::Panel,
 }
 impl Help {
     pub fn open(&mut self, page: &str) {
@@ -18,53 +19,96 @@ impl Help {
         }
         let about = self.page == ABOUT;
         let mut done = false;
-        let dialog=Modal::new(Id::unique("guide")).frame(Frame::window(&c.global_style()).corner_radius(9).inner_margin(16)).show(c,|ui|{
-            ui.set_width((c.content_rect().width()-60.).clamp(200.,if about{392.}else{680.}));
-            if !about {ui.set_height((c.content_rect().height()-100.).clamp(130.,540.));}
-            ui.horizontal(|ui|{
-                ui.heading(if about {TITLE}else{&self.page});
-                ui.with_layout(Layout::right_to_left(Align::Center),|ui|{done=ui.button("Close").clicked();});
-            });
-            ui.separator();
-            if about {
-                ui.add_space(6.);
-                ui.strong(format!("Version {VERSION}"));
-                ui.label(SUMMARY);
-                ui.add_space(8.);
-                ui.label(URL);
-                if ui.button("Copy project link").clicked(){c.copy_text(URL.into());}
-                return;
-            }
-            ui.add(TextEdit::singleline(&mut self.query).desired_width(f32::INFINITY).hint_text("Search by action, shortcut or keyword"));
-            let q=self.query.trim().to_lowercase();
-            ScrollArea::vertical().id_salt((&self.page,&q)).max_height((c.content_rect().height()-154.).clamp(75.,480.)).min_scrolled_height(0.).auto_shrink([false,false]).show(ui,|ui|{
-                ui.spacing_mut().item_spacing.y=5.;
-                if self.page=="MCP Server"{
-                    if q.is_empty(){
-                        ui.label("Add this server to your trusted MCP client. It runs locally over standard input and output in a separate session. Use --mcp-window instead to launch a visible session. No network listener starts. Give access only to trusted projects and review writes and Git operations.");
-                        let name=env!("CARGO_PKG_NAME");
-                        let config=serde_json::json!({"mcpServers":{(name):{"command":std::env::current_exe().unwrap_or_else(|_|name.into()),"args":["--mcp"]}}});
-                        ui.monospace(format!("{name} --mcp"));
-                        if ui.button("Copy MCP configuration").clicked(){c.copy_text(config.to_string());}
-                    }
-                    for tool in crate::mcp::tools(){
-                        let name=tool["name"].as_str().unwrap();
-                        let desc=tool["description"].as_str().unwrap();
-                        if format!("{name} {desc}").to_lowercase().contains(&q){ui.separator();ui.strong(name);ui.label(desc);}
+        let dialog = Modal::new(Id::unique("guide"))
+            .frame(
+                Frame::window(&c.global_style())
+                    .corner_radius(9)
+                    .inner_margin(16),
+            )
+            .show(c, |ui| {
+                ui.set_width(
+                    (c.content_rect().width() - 60.).clamp(200., if about { 392. } else { 680. }),
+                );
+                if !about {
+                    ui.set_height((c.content_rect().height() - 100.).clamp(130., 540.));
+                }
+                ui.horizontal(|ui| {
+                    ui.heading(if about { TITLE } else { &self.page });
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        done = ui.button("Close").clicked();
+                    });
+                });
+                ui.separator();
+                if about {
+                    ui.add_space(6.);
+                    ui.strong(format!("Version {VERSION}"));
+                    ui.label(SUMMARY);
+                    ui.add_space(8.);
+                    ui.label(URL);
+                    if ui.button("Copy project link").clicked() {
+                        c.copy_text(URL.into());
                     }
                     return;
                 }
-                let mut last="";
-                for &(group,name,key,desc) in entries(){
-                    if self.page=="Keyboard Shortcuts" && key.is_empty(){continue;}
-                    if !format!("{group} {name} {key} {desc}").to_lowercase().contains(&q){continue;}
-                    if group!=last {ui.add_space(6.);ui.separator();ui.heading(group);last=group;}
-                    ui.horizontal_wrapped(|ui|{ui.strong(name);if !key.is_empty(){ui.monospace(key);}});
-                    ui.label(desc);ui.add_space(5.);
-                }
-                if last.is_empty(){ui.label("No matching commands");}
+                ui.add(
+                    TextEdit::singleline(&mut self.query)
+                        .desired_width(f32::INFINITY)
+                        .hint_text("Search by action, shortcut or keyword"),
+                );
+                let q = self.query.trim().to_lowercase();
+                ScrollArea::vertical()
+                    .id_salt((&self.page, &q))
+                    .max_height((c.content_rect().height() - 154.).clamp(75., 480.))
+                    .min_scrolled_height(0.)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 5.;
+                        if self.page == "MCP Server" {
+                            if q.is_empty() {
+                                self.local.show(ui);
+                            }
+                            for tool in crate::mcp::tools() {
+                                let name = tool["name"].as_str().unwrap();
+                                let desc = tool["description"].as_str().unwrap();
+                                if format!("{name} {desc}").to_lowercase().contains(&q) {
+                                    ui.separator();
+                                    ui.strong(name);
+                                    ui.label(desc);
+                                }
+                            }
+                            return;
+                        }
+                        let mut last = "";
+                        for &(group, name, key, desc) in entries() {
+                            if self.page == "Keyboard Shortcuts" && key.is_empty() {
+                                continue;
+                            }
+                            if !format!("{group} {name} {key} {desc}")
+                                .to_lowercase()
+                                .contains(&q)
+                            {
+                                continue;
+                            }
+                            if group != last {
+                                ui.add_space(6.);
+                                ui.separator();
+                                ui.heading(group);
+                                last = group;
+                            }
+                            ui.horizontal_wrapped(|ui| {
+                                ui.strong(name);
+                                if !key.is_empty() {
+                                    ui.monospace(key);
+                                }
+                            });
+                            ui.label(desc);
+                            ui.add_space(5.);
+                        }
+                        if last.is_empty() {
+                            ui.label("No matching commands");
+                        }
+                    });
             });
-        });
         if done || dialog.should_close() {
             self.page.clear();
         }

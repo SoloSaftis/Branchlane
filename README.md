@@ -1,7 +1,7 @@
 ![Branchlane](docs/banner.svg)
 
 <p align="center">
-  <a href="https://github.com/SoloSaftis/Branchlane/releases/latest"><strong>Download v0.3.2</strong></a> ·
+  <a href="https://github.com/SoloSaftis/Branchlane/releases/latest"><strong>Download v0.3.3</strong></a> ·
   <a href="#install-on-linux">Linux installation</a> ·
   <a href="https://github.com/SoloSaftis/Branchlane/issues">Report a bug</a>
 </p>
@@ -42,7 +42,7 @@ Use trusted repositories and your existing Git credentials. The terminal history
 
 Press **F1** to search the built-in guide. **Help → Keyboard Shortcuts** filters the guide to key bindings. **Help → About** shows the version of the running binary.
 
-Open **Help → MCP Server** for a copyable client configuration and tool descriptions. Use `branchlane --mcp` for a dedicated session or `branchlane --mcp-window` to watch the client work in a new window. [Setup, tool examples and permissions](docs/MCP.md)
+Open **Help → MCP Server → This window · HTTP** and select **Start server** to control the current window at `http://127.0.0.1:8742/mcp`. **Copy MCP configuration** includes a private session token. Copy again after restarting the server. Use `branchlane --mcp` for a dedicated session or `branchlane --mcp-window` to watch the client work in a new window. [Setup, tool examples and permissions](docs/MCP.md)
 
 <details>
 <summary>See the searchable user guide</summary>
@@ -53,15 +53,15 @@ Open **Help → MCP Server** for a copyable client configuration and tool descri
 
 ## Install on Linux
 
-Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.3.2. Only CachyOS x86-64 was tested locally.
+Use a graphical session with OpenGL, X11 or Wayland and a working desktop portal for file dialogs. These instructions build version 0.3.3. Only CachyOS x86-64 was tested locally.
 
 ### Arch Linux, CachyOS, EndeavourOS and Manjaro
 
-Install the x86-64 package from [Releases](https://github.com/SoloSaftis/Branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.3.2-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
+Install the x86-64 package from [Releases](https://github.com/SoloSaftis/Branchlane/releases/latest) with `sudo pacman -U ./branchlane-0.3.3-1-x86_64.pkg.tar.zst` after checking its SHA256SUMS. For a local build, run the following as a normal user.
 
 ```sh
 sudo pacman -S --needed base-devel git rust
-git clone --branch v0.3.2 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
+git clone --branch v0.3.3 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
 cd branchlane/arch
 makepkg -si
 ```
@@ -103,7 +103,7 @@ export RUSTFLAGS="-C target-feature=-crt-static"
 Use current stable Rust from [rustup](https://rustup.rs/). If rustup is already installed, run `rustup update stable`. Run these commands without sudo.
 
 ```sh
-git clone --branch v0.3.2 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
+git clone --branch v0.3.3 --depth 1 https://github.com/SoloSaftis/Branchlane.git branchlane
 cd branchlane
 cargo +stable test --locked --release &&
 cargo +stable install --locked --path . --root "$HOME/.local" &&
