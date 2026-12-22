@@ -10,11 +10,14 @@ options=('!lto' '!debug')
 
 build() {
     cd "$startdir/.."
+    # Keep the builder's own folders (user name, home) out of the program.
+    export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/build --remap-path-prefix=$HOME=/home/build"
     cargo build --release --locked --target-dir "$srcdir/build"
 }
 
 check() {
     cd "$startdir/.."
+    export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/build --remap-path-prefix=$HOME=/home/build"
     cargo test --release --locked --target-dir "$srcdir/build"
 }
 
@@ -23,5 +26,6 @@ package() {
     install -Dm644 "$startdir/../assets/icon.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/$pkgname.png"
     install -Dm755 "$srcdir/build/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
     install -Dm644 "$startdir/../$pkgname.desktop" "$pkgdir/usr/share/applications/$pkgname.desktop"
+    install -Dm644 "$startdir/../LICENSE.md" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.md"
     install -Dm644 "$startdir/../docs/syntect-LICENSE.txt" "$pkgdir/usr/share/licenses/$pkgname/syntect-LICENSE.txt"
 }

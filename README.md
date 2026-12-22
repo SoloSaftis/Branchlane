@@ -122,3 +122,10 @@ Ensure `~/.local/bin` is in your desktop session's PATH. Sign out and back in af
 ## Testing
 
 Run `cargo test --release --locked` and `cargo clippy --release --locked --all-targets -- -D warnings`. Tests use temporary repositories for staging, merge conflicts, stash, large working trees and local remote operations. Live network authentication and other distributions remain unverified.
+
+## License
+
+Branchlane is made available under the [Functional Source License, Version 1.1, ALv2 Future License](LICENSE.md)
+(FSL-1.1-ALv2). You may use, change and share it for anything except a competing commercial product or
+service, and each version becomes available under the Apache License 2.0 two years after its release.
+Contributions are merged only after the contributor agrees to a contributor licence agreement.
